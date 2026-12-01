@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useLocalStorage } from '../../../hooks/useLocalStorage'
+import { useLocalStorage } from './useLocalStorage'
 import { calculateCartTotals } from '../domain/calculateCartTotals'
 
 export function useCheckoutCart(tasa) {

@@ -279,6 +279,7 @@
 |-------------------|---------|
 | [features/checkout/components/](../src/features/checkout/components) | Selección de productos, carrito, entrada de peso/unidades, cobro y ticket. |
 | [features/checkout/hooks/useCheckoutCart.js](../src/features/checkout/hooks/useCheckoutCart.js) | Estado del carrito persistido en `fruteria-cart` y operaciones sobre sus items. |
+| [features/checkout/hooks/useLocalStorage.js](../src/features/checkout/hooks/useLocalStorage.js) | Hook de persistencia local usado por el carrito de Checkout. |
 | [features/checkout/domain/](../src/features/checkout/domain) | Totales, fotografía de venta y cálculos puros de pagos mixtos. |
 | [features/checkout/application/use-cases/confirmSale.js](../src/features/checkout/application/use-cases/confirmSale.js) | Coordina la creación de la venta y su persistencia atómica. |
 | [features/checkout/application/ports/salesRepository.js](../src/features/checkout/application/ports/salesRepository.js) | Contrato de persistencia de venta y confirmación transaccional. |
