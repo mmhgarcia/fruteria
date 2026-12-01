@@ -53,7 +53,7 @@
 | [SettingsModal.jsx](../src/components/SettingsModal.jsx) | Configuración centralizada: empresa, PIN, tasa, ramos, categorías, productos, reportes, backup, logs, colores. |
 | [RamoSetup.jsx](../src/components/RamoSetup.jsx) | Wizard inicial para asignar el **ramo comercial** cuando la app arranca por primera vez. |
 | [RamoSelector.jsx](../src/components/RamoSelector.jsx) | Dropdown reutilizable de selección de ramo. |
-| [PinPrompt.jsx](../src/components/PinPrompt.jsx) | Teclado numérico de PIN. 3 intentos fallidos → genera log `ALERT`. |
+| [PinPrompt.jsx](../src/components/PinPrompt.jsx) | Teclado de PIN; tres fallos generan una alerta sin guardar el PIN ingresado y activan bloqueo persistente. |
 
 #### Administración
 
@@ -75,7 +75,7 @@
 | [DailyTicketsModal.jsx](../src/components/DailyTicketsModal.jsx) | Listado de tickets emitidos en el día. |
 | [DashboardModal.jsx](../src/components/DashboardModal.jsx) | Dashboard con KPIs del día (ventas USD/Bs, tickets, ticket promedio), pestañas Hoy/Semana/Mes, alertas de stock, valor del inventario y top productos. |
 | [BackupModal.jsx](../src/components/BackupModal.jsx) | Exportar/importar backup completo (todas las stores IndexedDB). |
-| [LogsViewerModal.jsx](../src/components/LogsViewerModal.jsx) | Visor fullscreen de logs (filtros por tipo, búsqueda, marcar leídas, limpiar). |
+| [LogsViewerModal.jsx](../src/components/LogsViewerModal.jsx) | Visor fullscreen de logs (filtros por tipo, búsqueda, marcar leídas, limpiar) mediante casos de uso. |
 
 ---
 
@@ -91,12 +91,12 @@
 | [categories.js](../src/utils/categories.js) | CRUD de categorías. `seedCategories`, `getCategoriesByRamo`. | `categories` |
 | [ramos.js](../src/utils/ramos.js) | CRUD de ramos comerciales. | `ramos` |
 | [backupService.js](../src/utils/backupService.js) | Export/import de **todas** las stores. Sincronizado con `DB_VERSION`. | todas |
-| [logService.js](../src/utils/logService.js) | Sistema de logs `INFO`, `WARNING`, `ERROR`, `FATAL`, `ALERT`. | `logs` |
+| [logService.js](../src/utils/logService.js) | Fachada de compatibilidad para los casos de uso de logs. | — |
 | [format.js](../src/utils/format.js) | `formatCurrency` (Bs/USD, locale Venezuela), `formatQty` (kg/unidad). | — |
 | [calcTotals.js](../src/utils/calcTotals.js) | `calcularTotales` → totales del carrito (`totalUSD`, `totalBS`, `count`). Lógica pura, testeable. | — |
 | [pagos.js](../src/utils/pagos.js) | Lógica pura de pagos mixtos: `totalPagado`, `calcularSaldo`, `calcularVuelto`, `pagoEsValido`, `redondear2`. | — |
-| [hash.js](../src/utils/hash.js) | `hashPin` → SHA-256 (64 chars hex). PIN nunca en texto plano. | — |
-| [session.js](../src/utils/session.js) | Sesión con expiración por tiempo (`crearSesion`, `estaDesbloqueado`, `bloquearSesion`). | — |
+| [hash.js](../src/utils/hash.js) | Fachada `hashPin` a Web Crypto SHA-256 (64 chars hex); sin fallback débil. | — |
+| [session.js](../src/utils/session.js) | Fachada de compatibilidad para sesión administrativa y bloqueo de PIN. | — |
 | [pdfExport.js](../src/utils/pdfExport.js) | Generación de PDFs con `jsPDF` + `jspdf-autotable`. | — |
 
 ### Arquitectura hexagonal (migración inicial)
@@ -133,6 +133,19 @@
 | [adapters/storage/localStorage/settingsRepository.js](../src/adapters/storage/localStorage/settingsRepository.js) | Persistencia de preferencias en `fruteria-settings`. |
 | [hooks/useApplicationSettings.js](../src/hooks/useApplicationSettings.js) | Estado React de configuración, sincronizado mediante los casos de uso. |
 | [hooks/useActiveExchangeRate.js](../src/hooks/useActiveExchangeRate.js) | Estado React de la tasa activa, sincronizado mediante los casos de uso. |
+| [domain/security/adminSession.js](../src/domain/security/adminSession.js) | Reglas de duración, expiración y bloqueo por intentos fallidos del PIN. |
+| [domain/security/systemLog.js](../src/domain/security/systemLog.js) | Tipos, validación, orden/filtros y conteo de alertas no leídas. |
+| [application/use-cases/manageAdminSession.js](../src/application/use-cases/manageAdminSession.js) | Inicia, consulta y bloquea sesiones administrativas y el PIN. |
+| [application/use-cases/verifyAdminPin.js](../src/application/use-cases/verifyAdminPin.js) | Hash y verificación de PIN, con migración de valores legacy a SHA-256. |
+| [application/use-cases/manageSystemLogs.js](../src/application/use-cases/manageSystemLogs.js) | Alta, consulta, limpieza y lectura de logs/alertas. |
+| [adapters/persistence/indexeddb/indexedDbSystemLogRepository.js](../src/adapters/persistence/indexeddb/indexedDbSystemLogRepository.js) | Persistencia de logs en IndexedDB; elimina PINs legacy de los detalles al leerlos. |
+| [adapters/storage/localStorage/adminSessionRepository.js](../src/adapters/storage/localStorage/adminSessionRepository.js) | Persistencia local de sesión y bloqueo temporal por PIN. |
+| [adapters/storage/localStorage/alertReadAtRepository.js](../src/adapters/storage/localStorage/alertReadAtRepository.js) | Persistencia del instante de lectura de alertas. |
+| [adapters/security/webCryptoPinHasher.js](../src/adapters/security/webCryptoPinHasher.js) | Hash SHA-256 con Web Crypto; no usa algoritmos fallback débiles. |
+| [application/ports/systemLogRepository.js](../src/application/ports/systemLogRepository.js) | Contrato de persistencia de logs. |
+| [application/ports/alertReadAtRepository.js](../src/application/ports/alertReadAtRepository.js) | Contrato para registrar cuándo se leyeron las alertas. |
+| [application/ports/adminSessionRepository.js](../src/application/ports/adminSessionRepository.js) | Contrato de persistencia de sesión y bloqueo de PIN. |
+| [application/ports/pinHasher.js](../src/application/ports/pinHasher.js) | Contrato de hashing criptográfico del PIN. |
 | [utils/inventory.js](../src/utils/inventory.js) | Conserva fachadas de compatibilidad para consumidores aún no migrados. |
 | [adapters/persistence/indexeddb/indexedDbCatalogRepository.js](../src/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) | Implementa CRUD de productos, categorías y ramos en IndexedDB. |
 | [application/use-cases/catalogProducts.js](../src/application/use-cases/catalogProducts.js) | Casos de uso de consulta, alta, edición, eliminación y semillas de productos. |
@@ -180,7 +193,7 @@
 | `sales` | Ventas realizadas (cabecera + items). | [App.jsx](../src/App.jsx) (al cobrar), [db.js](../src/utils/db.js) |
 | `stock_movements` | Historial de movimientos de stock (`entrada`, `merma`, `ajuste`, `venta`). | [Inventory.jsx](../src/components/Inventory.jsx), [App.jsx](../src/App.jsx) (al cobrar), [inventory.js](../src/utils/inventory.js) |
 | `historico_tasas` | Historial de tasas BCV registradas. | [manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js) |
-| `logs` | Eventos del sistema (INFO/WARN/ERROR/FATAL/ALERT). | [logService.js](../src/utils/logService.js) |
+| `logs` | Eventos del sistema (INFO/WARNING/ERROR/FATAL/ALERT). | [manageSystemLogs.js](../src/application/use-cases/manageSystemLogs.js), [indexedDbSystemLogRepository.js](../src/adapters/persistence/indexeddb/indexedDbSystemLogRepository.js) |
 
 ---
 
@@ -192,7 +205,8 @@
 | `fruteria-tasa` | Tasa USD→Bs activa (def. `36.50`), gestionada por el adaptador de tasa activa. |
 | `fruteria-settings` | `companyName`, colores, `ramoId`, `pin` (hash), tiempos de sesión, `valuationMethod`, `mostrarDashboardAlInicio`; gestionada por el adaptador de configuración. |
 | `fruteria-alert-read-at` | Timestamp ISO de última lectura de alertas. |
-| (sesión) | Timestamp de inicio de sesión para expiración automática. |
+| `fruteria-auth-session` | Sesión administrativa y fecha de expiración; transitoria y excluida del backup. |
+| `fruteria-pin-blocked-until` | Fecha de desbloqueo tras tres intentos errados; transitoria y excluida del backup. |
 
 ---
 
@@ -207,10 +221,10 @@
 | Agregar/quitar campo de producto | [Products.jsx](../src/components/Products.jsx), [db.js](../src/utils/db.js), [data/products.js](../src/data/products.js) |
 | Cambiar tasa activa o histórico | [manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js), [activeExchangeRateRepository.js](../src/adapters/storage/localStorage/activeExchangeRateRepository.js) |
 | Personalizar ticket impresa | [TicketPreview.jsx](../src/components/TicketPreview.jsx) |
-| Gestión de PIN / 3 intentos | [PinPrompt.jsx](../src/components/PinPrompt.jsx), [hash.js](../src/utils/hash.js) |
+| Gestión de PIN / 3 intentos | [PinPrompt.jsx](../src/components/PinPrompt.jsx), [verifyAdminPin.js](../src/application/use-cases/verifyAdminPin.js), [adminSession.js](../src/domain/security/adminSession.js), [webCryptoPinHasher.js](../src/adapters/security/webCryptoPinHasher.js) |
 | Inventario (stock, movimientos, descuento por venta) | [Inventory.jsx](../src/components/Inventory.jsx), [registerInventoryMovement.js](../src/application/use-cases/registerInventoryMovement.js), [indexedDbInventoryRepository.js](../src/adapters/persistence/indexeddb/indexedDbInventoryRepository.js), [App.jsx](../src/App.jsx) (caso de uso `confirmSale`) |
 | Método de valoración de inventario (configurable) | [SettingsModal.jsx](../src/components/SettingsModal.jsx), [inventoryMovement.js](../src/domain/inventory/inventoryMovement.js), [getInventoryValuationMethod.js](../src/application/use-cases/getInventoryValuationMethod.js) |
-| Cambiar o agregar tipo de log | [logService.js](../src/utils/logService.js), [LogsViewerModal.jsx](../src/components/LogsViewerModal.jsx) |
+| Cambiar o agregar tipo de log | [systemLog.js](../src/domain/security/systemLog.js), [manageSystemLogs.js](../src/application/use-cases/manageSystemLogs.js), [LogsViewerModal.jsx](../src/components/LogsViewerModal.jsx) |
 | Backup / restaurar datos | [BackupModal.jsx](../src/components/BackupModal.jsx), [backupService.js](../src/utils/backupService.js) |
 | Reportes / PDFs | [SalesReportModal.jsx](../src/components/SalesReportModal.jsx), [pdfExport.js](../src/utils/pdfExport.js) |
 | Dashboard del día (KPIs, top, valor inventario) | [DashboardModal.jsx](../src/components/DashboardModal.jsx), [dashboard.js](../src/utils/dashboard.js), [dateRange.js](../src/utils/dateRange.js) |

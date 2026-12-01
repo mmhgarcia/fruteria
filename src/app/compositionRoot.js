@@ -9,8 +9,12 @@ import { createSetInventoryMinimumStock } from '../application/use-cases/setInve
 import { createGetInventoryValuation } from '../application/use-cases/getInventoryValuation'
 import { createIndexedDbCatalogRepository } from '../adapters/persistence/indexeddb/indexedDbCatalogRepository'
 import { createIndexedDbExchangeRateRepository } from '../adapters/persistence/indexeddb/indexedDbExchangeRateRepository'
+import { createIndexedDbSystemLogRepository } from '../adapters/persistence/indexeddb/indexedDbSystemLogRepository'
 import { createLocalStorageActiveExchangeRateRepository } from '../adapters/storage/localStorage/activeExchangeRateRepository'
+import { createLocalStorageAdminSessionRepository } from '../adapters/storage/localStorage/adminSessionRepository'
+import { createLocalStorageAlertReadAtRepository } from '../adapters/storage/localStorage/alertReadAtRepository'
 import { createLocalStorageSettingsRepository } from '../adapters/storage/localStorage/settingsRepository'
+import { createWebCryptoPinHasher } from '../adapters/security/webCryptoPinHasher'
 import {
   createGetCatalogProducts,
   createSaveCatalogProduct,
@@ -50,6 +54,24 @@ import {
   createUpdateExchangeRate,
 } from '../application/use-cases/manageExchangeRates'
 import { createGetSettings, createSaveSettings } from '../application/use-cases/manageSettings'
+import {
+  createAddSystemLog,
+  createClearSystemLogs,
+  createGetSystemLogs,
+  createGetUnreadAlertCount,
+  createMarkAlertsRead,
+} from '../application/use-cases/manageSystemLogs'
+import {
+  createBlockPinAttempts,
+  createEndAdminSession,
+  createGetAdminSession,
+  createGetPinBlockUntil,
+  createGetRemainingAdminSessionTime,
+  createStartAdminSession,
+  PIN_CONFIG,
+} from '../application/use-cases/manageAdminSession'
+import { createHashAdminPin, createVerifyAdminPin } from '../application/use-cases/verifyAdminPin'
+import { SYSTEM_LOG_TYPES } from '../domain/security/systemLog'
 
 const salesRepository = createIndexedDbSalesRepository()
 const inventoryRepository = createIndexedDbInventoryRepository()
@@ -58,6 +80,10 @@ const catalogRepository = createIndexedDbCatalogRepository()
 const exchangeRateRepository = createIndexedDbExchangeRateRepository()
 const activeExchangeRateRepository = createLocalStorageActiveExchangeRateRepository()
 const settingsRepository = createLocalStorageSettingsRepository()
+const systemLogRepository = createIndexedDbSystemLogRepository()
+const alertReadAtRepository = createLocalStorageAlertReadAtRepository()
+const adminSessionRepository = createLocalStorageAdminSessionRepository()
+const pinHasher = createWebCryptoPinHasher()
 
 export const confirmSale = createConfirmSale({ salesRepository })
 export const getSalesSummaryReport = createGetSalesSummaryReport({ salesRepository })
@@ -106,3 +132,24 @@ export const getActiveExchangeRate = createGetActiveExchangeRate({ activeExchang
 export const setActiveExchangeRate = createSetActiveExchangeRate({ activeExchangeRateRepository })
 export const getApplicationSettings = createGetSettings({ settingsRepository })
 export const saveApplicationSettings = createSaveSettings({ settingsRepository })
+export const addSystemLog = createAddSystemLog({ systemLogRepository })
+export const getSystemLogs = createGetSystemLogs({ systemLogRepository })
+export const clearSystemLogs = createClearSystemLogs({ systemLogRepository })
+export const getUnreadAlertCount = createGetUnreadAlertCount({
+  systemLogRepository,
+  alertReadAtRepository,
+})
+export const getAlertReadAt = alertReadAtRepository.get
+export const markAlertsRead = createMarkAlertsRead({ alertReadAtRepository })
+export const startAdminSession = createStartAdminSession({ adminSessionRepository })
+export const getAdminSession = createGetAdminSession({ adminSessionRepository })
+export const isAdminSessionActive = () => getAdminSession() !== null
+export const endAdminSession = createEndAdminSession({ adminSessionRepository })
+export const getPinBlockUntil = createGetPinBlockUntil({ adminSessionRepository })
+export const blockPinAttempts = createBlockPinAttempts({ adminSessionRepository })
+export const getRemainingAdminSessionTime = createGetRemainingAdminSessionTime({
+  getAdminSession,
+})
+export const hashAdminPin = createHashAdminPin({ pinHasher })
+export const verifyAdminPin = createVerifyAdminPin({ pinHasher })
+export { PIN_CONFIG, SYSTEM_LOG_TYPES }

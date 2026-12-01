@@ -1,23 +1,28 @@
 import { useState, useEffect, useMemo } from 'react'
-import { getLogs, clearLogs, LOG_TYPES } from '../utils/logService'
+import {
+  clearSystemLogs,
+  getSystemLogs,
+  SYSTEM_LOG_TYPES,
+} from '../app/compositionRoot'
 import './LogsViewerModal.css'
 
-const ALL_TYPES = Object.values(LOG_TYPES)
+const ALL_TYPES = Object.values(SYSTEM_LOG_TYPES)
 
-export default function LogsViewerModal({ onClose, onAlertRead }) {
+export default function LogsViewerModal({ onClose, onAlertRead, onLogsCleared }) {
   const [logs, setLogs] = useState([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState(null) // null = todos
   const [search, setSearch] = useState('')
   const [confirmClear, setConfirmClear] = useState(false)
+  const [error, setError] = useState('')
 
   useEffect(() => {
     async function load() {
       try {
-        const data = await getLogs()
+        const data = await getSystemLogs()
         setLogs(data)
       } catch (err) {
-        console.error('Error cargando logs:', err)
+        setError(`Error al cargar los logs: ${err.message}`)
       } finally {
         setLoading(false)
       }
@@ -51,11 +56,28 @@ export default function LogsViewerModal({ onClose, onAlertRead }) {
       return
     }
     try {
-      await clearLogs()
+      await clearSystemLogs()
       setLogs([])
       setConfirmClear(false)
+      setError('')
     } catch (err) {
-      console.error('Error limpiando logs:', err)
+      setError(`Error al limpiar los logs: ${err.message}`)
+      return
+    }
+
+    try {
+      await onLogsCleared?.()
+    } catch (err) {
+      setError(`Los logs se limpiaron, pero no se pudo actualizar el contador: ${err.message}`)
+    }
+  }
+
+  const handleAlertRead = async () => {
+    try {
+      await onAlertRead()
+      setError('')
+    } catch (err) {
+      setError(`No se pudieron marcar las alertas como leídas: ${err.message}`)
     }
   }
 
@@ -128,7 +150,7 @@ export default function LogsViewerModal({ onClose, onAlertRead }) {
         {logs.some(l => l.type === 'ALERT') && onAlertRead && (
           <button
             className="logs-mark-read-btn"
-            onClick={onAlertRead}
+            onClick={handleAlertRead}
           >
             ✓ Marcar como leídas
           </button>
@@ -145,6 +167,7 @@ export default function LogsViewerModal({ onClose, onAlertRead }) {
       </div>
 
       {/* Lista */}
+      {error && <div className="logs-error" role="alert">{error}</div>}
       <div className="logs-list">
         {loading ? (
           <div className="logs-empty">

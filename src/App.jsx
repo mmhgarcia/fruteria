@@ -24,19 +24,26 @@ import Products from './components/Products'
 import Inventory from './components/Inventory'
 import StockAlertModal from './components/StockAlertModal'
 import {
+  addSystemLog,
   confirmSale,
+  endAdminSession,
+  getAlertReadAt,
+  getAdminSession,
   getCatalogProducts,
+  getUnreadAlertCount,
+  isAdminSessionActive,
+  markAlertsRead,
   seedCatalogProducts,
   saveCatalogProduct,
   getCatalogCategories,
   seedCatalogCategories,
   saveCatalogCategory,
+  startAdminSession,
+  SYSTEM_LOG_TYPES,
 } from './app/compositionRoot'
 import { calcularTotales } from './utils/calcTotals'
 import { calculateStockAlerts } from './domain/inventory/stockPolicy'
 import { getRamoPorId } from './data/ramos'
-import { getLogs, addLog, LOG_TYPES } from './utils/logService'
-import { estaDesbloqueado, crearSesion, bloquearSesion } from './utils/session'
 import { runAutoBackupIfDue } from './utils/backupService'
 import './App.css'
 
@@ -73,7 +80,7 @@ function App() {
   const [pinPromptMode, setPinPromptMode] = useState('config')
   const [alertCount, setAlertCount] = useState(0)
   const [stockAlerts, setStockAlerts] = useState({ agotados: 0, pedidos: 0, sinDefinir: 0, total: 0, items: [] })
-  const [sesionActiva, setSesionActiva] = useState(() => estaDesbloqueado())
+  const [sesionActiva, setSesionActiva] = useState(isAdminSessionActive)
   const [showTasa, setShowTasa] = useState(false)
   const [showSalesReport, setShowSalesReport] = useState(false)
   const [showBestSelling, setShowBestSelling] = useState(false)
@@ -87,22 +94,15 @@ function App() {
   const [alertaStockVenta, setAlertaStockVenta] = useState(null)
   const [paymentSubmitting, setPaymentSubmitting] = useState(false)
 
-  // Lee de localStorage cuándo fue la última vez que se marcaron leídas
-  const [lastAlertReadAt, setLastAlertReadAt] = useState(
-    () => localStorage.getItem('fruteria-alert-read-at') || null
-  )
+  const [lastAlertReadAt, setLastAlertReadAt] = useState(getAlertReadAt)
 
-  // Carga la cantidad de logs tipo ALERT NO LEÍDOS (posteriores a lastAlertReadAt)
   async function refreshAlertCount() {
     try {
-      const logs = await getLogs({ type: LOG_TYPES.ALERT })
-      const readAt = localStorage.getItem('fruteria-alert-read-at')
-      const unread = readAt
-        ? logs.filter((l) => new Date(l.timestamp) > new Date(readAt)).length
-        : logs.length
-      setAlertCount(unread)
-    } catch (e) {
-      // silencio
+      setAlertCount(await getUnreadAlertCount())
+      return true
+    } catch (error) {
+      console.error('Error al actualizar el contador de alertas:', error)
+      return false
     }
   }
 
@@ -130,6 +130,27 @@ function App() {
     }
   }, [settings.pin, sesionActiva])
 
+  useEffect(() => {
+    if (!settings.pin || !sesionActiva) return
+    const session = getAdminSession()
+    if (!session) {
+      setSesionActiva(false)
+      return
+    }
+
+    const timeout = window.setTimeout(() => {
+      try {
+        endAdminSession()
+      } catch (error) {
+        console.error('No se pudo limpiar la sesión vencida:', error)
+      } finally {
+        setSesionActiva(false)
+      }
+    }, Math.max(0, new Date(session.expiresAt).getTime() - Date.now()))
+
+    return () => window.clearTimeout(timeout)
+  }, [settings.pin, sesionActiva])
+
   const handleAlertBadgeClick = () => {
     if (settings.pin && !sesionActiva) {
       setPinPromptMode('config')
@@ -150,7 +171,7 @@ function App() {
   }
 
   const handleLockNow = () => {
-    bloquearSesion()
+    endAdminSession()
     setSesionActiva(false)
   }
 
@@ -168,22 +189,21 @@ function App() {
     }
   }
 
-  const handleAlertRead = () => {
-    const now = new Date().toISOString()
-    localStorage.setItem('fruteria-alert-read-at', now)
-    setLastAlertReadAt(now)
+  const handleAlertRead = async () => {
+    const readAt = await markAlertsRead()
+    setLastAlertReadAt(readAt)
     setAlertCount(0)
   }
 
   const handleRamoSeleccionado = async (ramo) => {
     try {
-      await addLog(LOG_TYPES.INFO, 'Ramo comercial asignado', {
+      await addSystemLog(SYSTEM_LOG_TYPES.INFO, 'Ramo comercial asignado', {
         ramoId: ramo.id,
         ramoName: ramo.name,
         timestamp: new Date().toISOString(),
       })
-    } catch (e) {
-      // silencio
+    } catch (error) {
+      console.error('No se pudo registrar el cambio de ramo en los logs:', error)
     }
     setSettings((prev) => ({ ...prev, ramoId: ramo.id }))
     loadProducts(ramo.id)
@@ -371,7 +391,7 @@ function App() {
 
       // Log de alerta consolidado (best-effort, fuera de la tx).
       if (alertas.length > 0) {
-        addLog(LOG_TYPES.ALERT, 'Stock por reponer tras venta', {
+        addSystemLog(SYSTEM_LOG_TYPES.ALERT, 'Stock por reponer tras venta', {
           saleId,
           productos: alertas.map((a) => ({
             id: a.id,
@@ -381,7 +401,7 @@ function App() {
             stockAnterior: a.stockAnterior,
             stockMin: a.stockMin,
           })),
-        }).catch(() => {})
+        }).catch((error) => console.error('No se pudo registrar la alerta de stock:', error))
       }
     } catch (error) {
       // La tx falló: carrito intacto, sin ticket, sin venta.
@@ -536,6 +556,7 @@ function App() {
         <SettingsModal
           settings={settings}
           onSave={setSettings}
+          onLockNow={handleLockNow}
           onClose={() => setSettingsOpen(false)}
           onOpenTasa={() => {
             setSettingsOpen(false)
@@ -599,6 +620,11 @@ function App() {
         <LogsViewerModal
           onClose={() => setShowLogs(false)}
           onAlertRead={handleAlertRead}
+          onLogsCleared={async () => {
+            if (!(await refreshAlertCount())) {
+              throw new Error('No se pudo actualizar el contador de alertas')
+            }
+          }}
         />
       )}
 
@@ -639,12 +665,20 @@ function App() {
           pin={settings.pin}
           mode={pinPromptMode}
           required={pinPromptMode === 'login'}
-          onSuccess={() => {
-            crearSesion(settings.sessionHoras ?? 8, settings.sessionMinutos ?? 0)
-            setSesionActiva(true)
-            setPinPromptOpen(false)
-            if (pinPromptMode === 'config') {
-              setSettingsOpen(true)
+          onSuccess={({ upgradedPin } = {}) => {
+            try {
+              if (upgradedPin) {
+                setSettings((previous) => ({ ...previous, pin: upgradedPin }))
+              }
+              startAdminSession(settings.sessionHoras ?? 8, settings.sessionMinutos ?? 0)
+              setSesionActiva(true)
+              setPinPromptOpen(false)
+              if (pinPromptMode === 'config') {
+                setSettingsOpen(true)
+              }
+            } catch (error) {
+              console.error('No se pudo iniciar la sesión administrativa:', error)
+              window.alert(`No se pudo iniciar la sesión: ${error.message}`)
             }
           }}
           onClose={() => setPinPromptOpen(false)}

@@ -8,6 +8,7 @@ import { openDB, addBackupRecord, getBackupRecords, deleteBackupRecord } from '.
 import { addLog, LOG_TYPES } from './logService.js'
 import { hashPin } from './hash.js'
 import { BUSINESS_STORES, PERSISTENT_LOCAL_STORAGE_KEYS } from '../backup/backupSchema.js'
+import { sanitizeSystemLogEntry } from '../domain/security/systemLog.js'
 import {
   buildEnvelope,
   validateBackup as validateEnvelope,
@@ -79,6 +80,9 @@ async function readBusinessData() {
   const indexedDB = {}
   for (const store of BUSINESS_STORES) {
     indexedDB[store] = await readStoreAll(db, store)
+    if (store === 'logs') {
+      indexedDB[store] = indexedDB[store].map((entry) => sanitizeSystemLogEntry(entry).entry)
+    }
   }
   return indexedDB
 }
@@ -234,7 +238,7 @@ function applyReplace(data) {
         store.clear()
         const records = data.indexedDB?.[storeName] || []
         for (const record of records) {
-          store.put(record)
+          store.put(storeName === 'logs' ? sanitizeSystemLogEntry(record).entry : record)
         }
       }
     })

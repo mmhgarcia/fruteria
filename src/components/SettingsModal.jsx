@@ -1,10 +1,14 @@
 import { useState } from 'react'
 import { getRamoPorId } from '../data/ramos'
 // import RamoSelector from './RamoSelector'
-import { hashPin } from '../utils/hash'
-import { tiempoRestanteSesion, bloquearSesion } from '../utils/session'
+import {
+  addSystemLog,
+  getRemainingAdminSessionTime,
+  hashAdminPin,
+  SYSTEM_LOG_TYPES,
+} from '../app/compositionRoot'
 import { VALUATION_METHODS, VALUATION_LABELS } from '../domain/inventory/inventoryMovement'
-import { addLog, LOG_TYPES } from '../utils/logService'
+import { normalizeAdminSessionDuration } from '../domain/security/adminSession'
 import BackupModal from './BackupModal'
 import './SettingsModal.css'
 
@@ -19,7 +23,14 @@ const COLOR_PRESETS = [
   { label: 'Verde oliva', bg: '#556b2f', text: '#ffffff' },
 ]
 
-export default function SettingsModal({ settings, onSave, onClose, onRefreshBackup, onOpenTasa }) {
+export default function SettingsModal({
+  settings,
+  onSave,
+  onClose,
+  onRefreshBackup,
+  onOpenTasa,
+  onLockNow,
+}) {
   const [companyName, setCompanyName] = useState(settings.companyName || '')
   const [companyAddress, setCompanyAddress] = useState(settings.companyAddress || '')
   const [companyContact, setCompanyContact] = useState(settings.companyContact || '')
@@ -37,16 +48,31 @@ export default function SettingsModal({ settings, onSave, onClose, onRefreshBack
   const [saveError, setSaveError] = useState('')
   const [sessionHoras, setSessionHoras] = useState(settings.sessionHoras ?? 8)
   const [sessionMinutos, setSessionMinutos] = useState(settings.sessionMinutos ?? 0)
-  const [sesionInfo, setSesionInfo] = useState(tiempoRestanteSesion)
+  const [sesionInfo, setSesionInfo] = useState(getRemainingAdminSessionTime)
   const [valuationMethod, setValuationMethod] = useState(
     settings.valuationMethod || VALUATION_METHODS.WEIGHTED_AVG,
   )
   const previousValuationMethod = settings.valuationMethod || VALUATION_METHODS.WEIGHTED_AVG
 
+  const handleLockNow = () => {
+    setSaveError('')
+    try {
+      onLockNow?.()
+      setSesionInfo(null)
+    } catch (error) {
+      setSaveError(`No se pudo bloquear la sesión: ${error.message}`)
+    }
+  }
+
   const handleSave = async () => {
     setSaveError('')
     try {
-      const hashedPin = pin ? await hashPin(pin) : (settings.pin || '')
+      if (pin && (pin.length < 4 || pin.length > 6)) {
+        throw new Error('El PIN debe tener entre 4 y 6 dígitos')
+      }
+      const sessionDuration = normalizeAdminSessionDuration(sessionHoras, sessionMinutos)
+
+      const hashedPin = pin ? await hashAdminPin(pin) : (settings.pin || '')
       await onSave({
         companyName: companyName.trim() || 'Mi Negocio',
         companyAddress: companyAddress.trim(),
@@ -56,21 +82,21 @@ export default function SettingsModal({ settings, onSave, onClose, onRefreshBack
         textColor,
         ramoId: settings.ramoId || '',
         pin: hashedPin,
-        sessionHoras,
-        sessionMinutos,
+        sessionHoras: sessionDuration.hours,
+        sessionMinutos: sessionDuration.minutes,
         valuationMethod,
         mostrarDashboardAlInicio: settings.mostrarDashboardAlInicio ?? true,
       })
 
       if (valuationMethod !== previousValuationMethod) {
         try {
-          await addLog(LOG_TYPES.WARNING, 'Método de valoración de inventario cambiado', {
+          await addSystemLog(SYSTEM_LOG_TYPES.WARNING, 'Método de valoración de inventario cambiado', {
             anterior: previousValuationMethod,
             nuevo: valuationMethod,
             nota: 'El cambio aplica a entradas con costo registradas a partir de este momento. El histórico de movimientos no se recalcula.',
           })
-        } catch (_) {
-          // No bloqueamos el guardado por un fallo de log.
+        } catch (error) {
+          console.error('No se pudo registrar el cambio del método de valoración:', error)
         }
       }
       onClose()
@@ -221,7 +247,13 @@ export default function SettingsModal({ settings, onSave, onClose, onRefreshBack
                       {sesionInfo && (
                         <div className="pin-session-active">
                           <span>🔓 Desbloqueado: {sesionInfo.horas}h {sesionInfo.minutos}m restantes</span>
-                          <button type="button" className="pin-lock-now-btn" onClick={() => { bloquearSesion(); setSesionInfo(null) }}>🔒 Bloquear ahora</button>
+                          <button
+                            type="button"
+                            className="pin-lock-now-btn"
+                            onClick={handleLockNow}
+                          >
+                            🔒 Bloquear ahora
+                          </button>
                         </div>
                       )}
                     </div>

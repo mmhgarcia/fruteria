@@ -75,6 +75,13 @@
   flex-wrap: wrap;
 }
 
+.logs-error {
+  padding: 10px 20px;
+  color: var(--danger, #e63946);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 .logs-search-input {
   flex: 1;
   min-width: 180px;

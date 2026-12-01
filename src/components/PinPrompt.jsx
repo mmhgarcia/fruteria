@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect } from 'react'
-import { hashPin } from '../utils/hash'
-import { addLog, LOG_TYPES } from '../utils/logService'
 import {
-  getBloqueoFuerzaBruta,
-  bloquearFuerzaBruta,
+  addSystemLog,
+  blockPinAttempts,
+  getPinBlockUntil,
   PIN_CONFIG,
-} from '../utils/session'
+  SYSTEM_LOG_TYPES,
+  verifyAdminPin,
+} from '../app/compositionRoot'
 import './PinPrompt.css'
 
 const KEYS = [
@@ -18,9 +19,10 @@ const KEYS = [
 export default function PinPrompt({ pin, mode = 'config', required = false, onSuccess, onClose }) {
   const [digits, setDigits] = useState([])
   const [error, setError] = useState(false)
+  const [systemError, setSystemError] = useState('')
   const [shake, setShake] = useState(false)
   const [failedAttempts, setFailedAttempts] = useState(0)
-  const [bloqueadoHasta, setBloqueadoHasta] = useState(getBloqueoFuerzaBruta)
+  const [bloqueadoHasta, setBloqueadoHasta] = useState(getPinBlockUntil)
   const ref = useRef(null)
   const loggedRef = useRef(false)
 
@@ -46,6 +48,7 @@ export default function PinPrompt({ pin, mode = 'config', required = false, onSu
       setBloqueadoHasta(null)
       setFailedAttempts(0)
       loggedRef.current = false
+      setSystemError('')
     }
   }, [now, bloqueadoHasta])
 
@@ -58,23 +61,34 @@ export default function PinPrompt({ pin, mode = 'config', required = false, onSu
     if (key === '⌫') {
       setDigits((prev) => prev.slice(0, -1))
       setError(false)
+      setSystemError('')
       return
     }
     if (digits.length >= 6) return
     const next = [...digits, key]
     setDigits(next)
     setError(false)
+    setSystemError('')
 
     // Auto-check al alcanzar la longitud esperada
     if (next.length >= Math.min(pinLength, 4)) {
       const entered = next.join('')
-      const enteredHash = await hashPin(entered)
-      if (enteredHash === pin || entered === pin) {
-        // PIN correcto (hash o texto plano legacy)
+      let verification
+      try {
+        verification = await verifyAdminPin(pin, entered)
+      } catch (verificationError) {
+        setSystemError(`No se pudo verificar el PIN: ${verificationError.message}`)
+        return
+      }
+      if (verification.valid) {
         setDigits([])
         setFailedAttempts(0)
         loggedRef.current = false
-        onSuccess()
+        try {
+          await onSuccess?.({ upgradedPin: verification.upgradedPin })
+        } catch (successError) {
+          setSystemError(`No se pudo completar el acceso: ${successError.message}`)
+        }
         return
       }
       // PIN incorrecto → mostrar error si ya completó todos los dígitos
@@ -84,20 +98,30 @@ export default function PinPrompt({ pin, mode = 'config', required = false, onSu
         setError(true)
         setShake(true)
 
-        // 3 intentos fallidos → log tipo ALERT + bloqueo de fuerza bruta
+        // Tres fallos generan una alerta y bloqueo persistente.
         if (newFailed >= PIN_CONFIG.MAX_INTENTOS) {
+          const errors = []
           if (!loggedRef.current) {
             loggedRef.current = true
-            addLog(LOG_TYPES.ALERT, 'Acceso no autorizado - 3 intentos fallidos de PIN', {
-              failedAttempts: newFailed,
-              intentos: newFailed,
-              pinIngresado: entered,
-              timestamp: new Date().toISOString(),
-              userAgent: navigator.userAgent,
-            })
+            try {
+              await addSystemLog(SYSTEM_LOG_TYPES.ALERT, 'Acceso no autorizado - 3 intentos fallidos de PIN', {
+                failedAttempts: newFailed,
+                timestamp: new Date().toISOString(),
+                userAgent: navigator.userAgent,
+                mode,
+              })
+            } catch (logError) {
+              errors.push(`No se pudo registrar la alerta: ${logError.message}`)
+            }
           }
-          bloquearFuerzaBruta()
-          setBloqueadoHasta(getBloqueoFuerzaBruta())
+          try {
+            setBloqueadoHasta(blockPinAttempts())
+          } catch (blockError) {
+            const fallbackUntil = new Date(Date.now() + PIN_CONFIG.BLOQUEO_MINUTOS * 60 * 1000)
+            setBloqueadoHasta(fallbackUntil)
+            errors.push(`No se pudo guardar el bloqueo: ${blockError.message}`)
+          }
+          if (errors.length > 0) setSystemError(errors.join(' '))
           setDigits([])
           setError(false)
           setShake(false)
@@ -184,6 +208,7 @@ export default function PinPrompt({ pin, mode = 'config', required = false, onSu
               </div>
             </>
           )}
+          {systemError && <p className="pin-error" role="alert">{systemError}</p>}
         </div>
       </div>
     </div>

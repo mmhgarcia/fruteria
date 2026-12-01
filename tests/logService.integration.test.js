@@ -68,4 +68,14 @@ describe('logService (integración con IndexedDB v7)', () => {
     expect(recent[0].message).toBe('tercero')
     expect(recent[1].message).toBe('segundo')
   })
+
+  it('removes legacy raw PIN values from persisted log details', async () => {
+    await addLog(LOG_TYPES.ALERT, 'Intentos fallidos', {
+      pinIngresado: '1234',
+      failedAttempts: 3,
+    })
+
+    const logs = await getLogs()
+    expect(logs[0].details).toEqual({ failedAttempts: 3 })
+  })
 })
