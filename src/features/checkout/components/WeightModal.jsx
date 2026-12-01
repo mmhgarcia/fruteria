@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatCurrency, formatQty } from '../utils/format'
+import { formatCurrency, formatQty } from '../../../utils/format'
 import './WeightModal.css'
 
 const digits = [

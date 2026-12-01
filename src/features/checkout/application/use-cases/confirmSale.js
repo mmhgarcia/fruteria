@@ -1,4 +1,4 @@
-import { createSaleSnapshot } from '../../domain/sales/createSaleSnapshot'
+import { createSaleSnapshot } from '../../domain/createSaleSnapshot'
 
 /**
  * @param {{ salesRepository: import('../ports/salesRepository').SalesRepository }} dependencies

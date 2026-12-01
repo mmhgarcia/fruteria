@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
-import { formatCurrency } from '../utils/format'
-import { totalPagado, calcularSaldo, calcularVuelto, pagoEsValido } from '../utils/pagos'
+import { formatCurrency } from '../../../utils/format'
+import { totalPagado, calcularSaldo, calcularVuelto, pagoEsValido } from '../domain/payments'
 import './PaymentModal.css'
 
 function PaymentModal({ totals, tasa, onClose, onConfirm, submitting = false }) {

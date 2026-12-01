@@ -1,13 +1,15 @@
 import { useState, useMemo, useEffect } from 'react'
-import { useLocalStorage } from './hooks/useLocalStorage'
 import { useApplicationSettings } from './hooks/useApplicationSettings'
 import { useActiveExchangeRate } from './hooks/useActiveExchangeRate'
 import Header from './components/Header'
-import ProductGrid from './components/ProductGrid'
-import Ticket from './components/Ticket'
-import WeightModal from './components/WeightModal'
-import PaymentModal from './components/PaymentModal'
-import TicketPreview from './components/TicketPreview'
+import {
+  PaymentModal,
+  ProductGrid,
+  Ticket,
+  TicketPreview,
+  WeightModal,
+  useCheckoutCart,
+} from './features/checkout'
 import SideMenu from './components/SideMenu'
 import SettingsModal from './components/SettingsModal'
 import PinPrompt from './components/PinPrompt'
@@ -27,7 +29,7 @@ import StockAlertModal from './features/inventory/components/StockAlertModal'
 import {
   addSystemLog,
   catalogUseCases,
-  confirmSale,
+  checkoutUseCases,
   endAdminSession,
   getAlertReadAt,
   getAdminSession,
@@ -44,15 +46,21 @@ import {
   startAdminSession,
   SYSTEM_LOG_TYPES,
 } from './app/compositionRoot'
-import { calcularTotales } from './utils/calcTotals'
 import { calculateStockAlerts } from './features/inventory'
 import { getRamoPorId } from './features/catalog/data/catalogRamos'
 import { runAutoBackupIfDue } from './utils/backupService'
 import './App.css'
 
 function App() {
-  const [cart, setCart] = useLocalStorage('fruteria-cart', [])
   const [tasa, setTasa] = useActiveExchangeRate()
+  const {
+    cart,
+    setCart,
+    totals,
+    addToCart,
+    removeItem,
+    editCartItem,
+  } = useCheckoutCart(tasa)
   const [searchTerm, setSearchTerm] = useState('')
   const [currentFilter, setCurrentFilter] = useState('todos')
   const [selectedProduct, setSelectedProduct] = useState(null)
@@ -314,57 +322,6 @@ function App() {
     return result
   }, [currentFilter, searchTerm, products])
 
-  const totals = useMemo(() => calcularTotales(cart, tasa), [cart, tasa])
-
-  const addToCart = (product, qty) => {
-    setCart((prev) => {
-      const existing = prev.find((item) => item.id === product.id)
-      if (existing) {
-        const newQty = existing.qty + qty
-        return prev.map((item) =>
-          item.id === product.id
-            ? {
-                ...item,
-                qty: newQty,
-                totalUSD: newQty * item.price,
-                stock: product.stock ?? item.stock ?? null,
-                stockMin: product.stockMin ?? item.stockMin ?? null,
-              }
-            : item
-        )
-      }
-      return [
-        ...prev,
-        {
-          id: product.id,
-          name: product.name,
-          icon: product.icon,
-          um: product.um,
-          price: product.price,
-          ramo: product.ramo || '',
-          qty,
-          totalUSD: qty * product.price,
-          stock: product.stock ?? null,
-          stockMin: product.stockMin ?? null,
-        },
-      ]
-    })
-  }
-
-  const removeItem = (index) => {
-    setCart((prev) => prev.filter((_, i) => i !== index))
-  }
-
-  const editCartItem = (index, newQty) => {
-    setCart((prev) =>
-      prev.map((item, i) =>
-        i === index
-          ? { ...item, qty: newQty, totalUSD: newQty * item.price }
-          : item
-      )
-    )
-  }
-
   const clearCart = () => {
     if (cart.length === 0) return
     if (confirm('¿Vaciar el ticket?')) {
@@ -379,7 +336,7 @@ function App() {
     try {
       // Venta + descuento de stock en UNA transacción atómica.
       // Si algo falla, NADA se persiste y el carrito queda intacto.
-      const { sale, saleId, faltantes, alertas } = await confirmSale({
+      const { sale, saleId, faltantes, alertas } = await checkoutUseCases.confirmSale({
         cart,
         tasa,
         paymentData,

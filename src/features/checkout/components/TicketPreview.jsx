@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { formatQty, formatCurrency } from '../utils/format'
+import { formatQty, formatCurrency } from '../../../utils/format'
 import './TicketPreview.css'
 
 function TicketPreview({ cart, totals, tasa, onClose, companyName, sale }) {

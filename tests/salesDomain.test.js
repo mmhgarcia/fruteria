@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createSaleSnapshot } from '../src/domain/sales/createSaleSnapshot'
+import { createSaleSnapshot } from '../src/features/checkout/domain/createSaleSnapshot'
 
 describe('createSaleSnapshot', () => {
   it('creates a sale using cart totals, mixed-payment details and stock items', () => {

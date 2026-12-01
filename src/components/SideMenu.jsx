@@ -102,7 +102,7 @@ export default function SideMenu({ isOpen, onClose, onOpen, currentFilter, onFil
         style={{ transform: `translateX(${translate}px)` }}
       >
         <div className="side-menu-header">
-          <span className="side-menu-title">{companyName || 'Frutería POS'}</span>
+          <span className="side-menu-title">{companyName || 'Frutería POS'} (HEXAGONAL)</span>
           <button className="side-menu-close" onClick={onClose} aria-label="Cerrar menú">
             ✕
           </button>

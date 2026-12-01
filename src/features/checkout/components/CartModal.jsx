@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatQty, formatCurrency } from '../utils/format'
+import { formatQty, formatCurrency } from '../../../utils/format'
 import WeightModal from './WeightModal'
 import './CartModal.css'
 

@@ -23,7 +23,7 @@
 - **Validación de esta integración:** pruebas enfocadas de Catálogo: 10/10 aprobadas; `npm run build` aprobado.
 - **Hito de reorganización del catálogo:** commit `6f5df02` (`refactor: organizar slice de catálogo e IndexedDB compartido`).
 - **Punto de partida de esta migración:** commit `629a2c9` (`refactor: agregar migraciones IndexedDB explícitas`).
-- **LAST COMMIT:** `4494b66` (`refactor: eliminar CRUD legacy de catalogo`).
+- **Último commit del repositorio:** `911e846` (`refactor: organizar slice de inventario`). El último hito específico de Catálogo sigue siendo `4494b66`.
 - **Para retomar en un chat nuevo:** «Sigamos con la feature `catalog` de Frutería; revisa la sección “Continuidad: feature catalog” en docs/ARQUITECTURA.md para el estado actual».
 
 ---
@@ -32,7 +32,17 @@
 
 - **Estado:** dominio, casos de uso, puertos, adaptadores y componentes de Inventario están agrupados bajo `src/features/inventory`. El punto de composición del slice está en `createInventoryFeature.js`; `App.jsx` inyecta los casos de uso a la UI.
 - **Integración:** checkout conserva su confirmación atómica de venta + stock en el repositorio de ventas y consume las reglas de stock mediante la API pública de Inventario. IndexedDB y su esquema continúan siendo infraestructura compartida.
-- **Siguiente slice:** `checkout`, manteniendo intacta la atomicidad de venta, stock e historial.
+- **Estado:** slice reorganizado bajo `src/features/inventory`; Checkout consume sus reglas de stock mediante la API pública y conserva el descuento atómico al confirmar ventas.
+
+---
+
+## 🔄 Continuidad: feature `checkout`
+
+- **Estado:** UI, dominio, hook del carrito, caso de uso, puerto y adaptador están agrupados bajo `src/features/checkout`; `App.jsx` coordina el flujo con catálogo e inventario.
+- **Alcance:** selección de productos, carrito persistido en `fruteria-cart`, pagos mixtos, confirmación de venta y ticket.
+- **Integración:** la confirmación conserva una transacción atómica para venta, stock e historial. Los reportes siguen separados y reutilizan el repositorio para consultar ventas.
+- **Persistencia:** reutiliza IndexedDB compartido; no cambia el esquema ni las claves locales.
+- **Validación del corte:** 30 pruebas enfocadas aprobadas en cálculos, pagos, dominio, confirmación, persistencia atómica y consulta de ventas.
 
 ---
 
@@ -43,32 +53,32 @@
 | Archivo | Función |
 |---------|---------|
 | [src/main.jsx](../src/main.jsx) | Entry point de React. Renderiza `<App />` en `#root`. |
-| [src/App.jsx](../src/App.jsx) | **Orquestador principal.** Estado global, modales, carga inicial, handlers de carrito y cobros. Une todas las piezas. |
+| [src/App.jsx](../src/App.jsx) | **Orquestador principal.** Estado global, modales, carga inicial y coordinación del flujo de venta y cobro. Une las features. |
 | [src/App.css](../src/App.css) | Estilos raíz y layout principal. |
 | [src/index.css](../src/index.css) | Reset y variables CSS globales. |
 
 ---
 
-### 🧩 Componentes de UI (`src/components/`)
+### 🧩 Componentes de UI
 
 #### Pantalla principal (flujo de venta)
 
 | Componente | Función |
 |------------|---------|
 | [Header.jsx](../src/components/Header.jsx) | Encabezado con menú, tasa BCV activa, badge de stock (productos agotados / con stock bajo), badge de alertas (logs `ALERT` no leídos) y contador del carrito. |
-| [ProductGrid.jsx](../src/components/ProductGrid.jsx) | Cuadrícula filtrable de productos por categoría y búsqueda. |
-| [ProductCard.jsx](../src/components/ProductCard.jsx) | Tarjeta individual de producto. Al tocar → abre `WeightModal` o agrega directo si es `unidad`. |
-| [CartModal.jsx](../src/components/CartModal.jsx) | Vista expandida del carrito lateral (modo pantalla completa para táctil). |
-| [Ticket.jsx](../src/components/Ticket.jsx) | Carrito lateral compacto. Lista items, subtotal, botones «Vaciar» y «Cobrar». |
-| [TicketPreview.jsx](../src/components/TicketPreview.jsx) | Vista previa imprimible del ticket tras cobrar (encabezado empresa, items, totales). |
-| [WeightModal.jsx](../src/components/WeightModal.jsx) | Teclado numérico contextual: decimales si `um='kg'`, enteros si `um='unidad'`. Muestra subtotal en vivo. |
-| [PaymentModal.jsx](../src/components/PaymentModal.jsx) | Modal de cobro. Soporta **pagos mixtos** (Pago Móvil, Efectivo, Divisa, Punto), IGTF opcional, vuelto. |
+| [ProductGrid.jsx](../src/features/checkout/components/ProductGrid.jsx) | Cuadrícula filtrable de productos por categoría y búsqueda. |
+| [ProductCard.jsx](../src/features/checkout/components/ProductCard.jsx) | Tarjeta individual de producto. Al tocar → abre `WeightModal` o agrega directo si es `unidad`. |
+| [CartModal.jsx](../src/features/checkout/components/CartModal.jsx) | Vista expandida del carrito lateral (modo pantalla completa para táctil). |
+| [Ticket.jsx](../src/features/checkout/components/Ticket.jsx) | Carrito lateral compacto. Lista items, subtotal, botones «Vaciar» y «Cobrar». |
+| [TicketPreview.jsx](../src/features/checkout/components/TicketPreview.jsx) | Vista previa imprimible del ticket tras cobrar (encabezado empresa, items, totales). |
+| [WeightModal.jsx](../src/features/checkout/components/WeightModal.jsx) | Teclado numérico contextual: decimales si `um='kg'`, enteros si `um='unidad'`. Muestra subtotal en vivo. |
+| [PaymentModal.jsx](../src/features/checkout/components/PaymentModal.jsx) | Modal de cobro. Soporta **pagos mixtos** (Pago Móvil, Efectivo, Divisa, Punto), IGTF opcional, vuelto. |
 
 #### Navegación y configuración
 
 | Componente | Función |
 |------------|---------|
-| [SideMenu.jsx](../src/components/SideMenu.jsx) | Menú lateral de navegación: Dashboard, categorías, productos, ramos comerciales, inventario, reportes, Tasa BCV, Configuración y Visor de Logs. |
+| [SideMenu.jsx](../src/components/SideMenu.jsx) | Menú lateral de navegación y encabezado con el nombre de empresa seguido de «(HEXAGONAL)». |
 | [SettingsModal.jsx](../src/components/SettingsModal.jsx) | Configuración centralizada: empresa, PIN, tasa, ramos, categorías, productos, reportes, backup, logs, colores. |
 | [RamoSetup.jsx](../src/components/RamoSetup.jsx) | Wizard inicial para asignar el **ramo comercial** cuando la app arranca por primera vez. |
 | [RamoSelector.jsx](../src/features/catalog/components/RamoSelector.jsx) | Dropdown reutilizable de selección de ramo. |
@@ -108,8 +118,6 @@
 | [backupService.js](../src/utils/backupService.js) | Export/import de stores respaldables y localStorage usando `backupSchema.js`. | — |
 | [logService.js](../src/utils/logService.js) | Fachada de compatibilidad para los casos de uso de logs. | — |
 | [format.js](../src/utils/format.js) | `formatCurrency` (Bs/USD, locale Venezuela), `formatQty` (kg/unidad). | — |
-| [calcTotals.js](../src/utils/calcTotals.js) | `calcularTotales` → totales del carrito (`totalUSD`, `totalBS`, `count`). Lógica pura, testeable. | — |
-| [pagos.js](../src/utils/pagos.js) | Lógica pura de pagos mixtos: `totalPagado`, `calcularSaldo`, `calcularVuelto`, `pagoEsValido`, `redondear2`. | — |
 | [hash.js](../src/utils/hash.js) | Fachada `hashPin` a Web Crypto SHA-256 (64 chars hex); sin fallback débil. | — |
 | [session.js](../src/utils/session.js) | Fachada de compatibilidad para sesión administrativa y bloqueo de PIN. | — |
 | [pdfExport.js](../src/utils/pdfExport.js) | Generación de PDFs con `jsPDF` + `jspdf-autotable`. | — |
@@ -124,22 +132,22 @@
 | [features/catalog/application/ports/catalogRepository.js](../src/features/catalog/application/ports/catalogRepository.js) | Puerto de persistencia del catálogo, definido dentro de la feature. |
 | [features/catalog/domain/](../src/features/catalog/domain) | Normalización de productos, categorías y ramos; ordenamiento puro de categorías. |
 | [features/catalog/data/](../src/features/catalog/data) | Datos semilla del catálogo y lookup de ramos. |
-| [domain/sales/](../src/domain/sales) | Totales y creación pura de la fotografía de venta. |
+| [features/checkout/domain/](../src/features/checkout/domain) | Totales del carrito, fotografía de venta y reglas puras de pagos. |
 | [features/inventory/domain/stockPolicy.js](../src/features/inventory/domain/stockPolicy.js) | Clasificación de stock y reglas puras asociadas. |
 | [features/inventory/domain/inventoryMovement.js](../src/features/inventory/domain/inventoryMovement.js) | Reglas de movimientos, stock resultante y valoración de costos. |
 | [features/inventory/domain/inventoryValuation.js](../src/features/inventory/domain/inventoryValuation.js) | Cálculo puro del inventario valorizado, agrupación por categoría y filtro por ramo. |
 | [domain/sales/salesReports.js](../src/domain/sales/salesReports.js) | Cálculos puros del resumen de ventas, ranking, tickets diarios y métricas del dashboard. |
-| [application/ports/salesRepository.js](../src/application/ports/salesRepository.js) | Contrato de persistencia/consulta de ventas y confirmación transaccional. |
+| [features/checkout/application/ports/salesRepository.js](../src/features/checkout/application/ports/salesRepository.js) | Contrato de persistencia/consulta de ventas y confirmación transaccional. |
 | [features/inventory/application/ports/inventoryRepository.js](../src/features/inventory/application/ports/inventoryRepository.js) | Contrato del puerto de movimientos de inventario. |
 | [features/inventory/application/ports/inventorySettingsRepository.js](../src/features/inventory/application/ports/inventorySettingsRepository.js) | Contrato para consultar la política de valoración activa. |
-| [application/use-cases/confirmSale.js](../src/application/use-cases/confirmSale.js) | Construye la venta con el dominio y coordina su confirmación. |
+| [features/checkout/application/use-cases/confirmSale.js](../src/features/checkout/application/use-cases/confirmSale.js) | Construye la venta con el dominio y coordina su confirmación. |
 | [features/inventory/application/use-cases/registerInventoryMovement.js](../src/features/inventory/application/use-cases/registerInventoryMovement.js) | Valida y coordina entradas, mermas y ajustes; deriva el costo unitario del costo total de compra. |
 | [features/inventory/application/use-cases/getInventoryOverview.js](../src/features/inventory/application/use-cases/getInventoryOverview.js) | Consulta productos, historial reciente y método de valoración para la pantalla de inventario. |
 | [features/inventory/application/use-cases/getInventoryMovements.js](../src/features/inventory/application/use-cases/getInventoryMovements.js) | Consulta historial reciente o por producto y coordina la operación de descuento heredada. |
 | [features/inventory/application/use-cases/setInventoryMinimumStock.js](../src/features/inventory/application/use-cases/setInventoryMinimumStock.js) | Valida y actualiza el stock mínimo de un producto. |
 | [features/inventory/application/use-cases/getInventoryValuation.js](../src/features/inventory/application/use-cases/getInventoryValuation.js) | Obtiene productos y política de valoración y construye el reporte. |
 | [application/use-cases/getSalesReports.js](../src/application/use-cases/getSalesReports.js) | Consulta ventas por rango y prepara resumen, ranking, tickets diarios o métricas del dashboard. |
-| [adapters/persistence/indexeddb/indexedDbSalesRepository.js](../src/adapters/persistence/indexeddb/indexedDbSalesRepository.js) | Implementa la transacción atómica de venta y la consulta de ventas por rango en IndexedDB. |
+| [features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository.js](../src/features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository.js) | Implementa la transacción atómica de venta y la consulta de ventas por rango en IndexedDB. |
 | [features/inventory/adapters/persistence/indexeddb/indexedDbInventoryRepository.js](../src/features/inventory/adapters/persistence/indexeddb/indexedDbInventoryRepository.js) | Consulta productos/historial y persiste entradas, ajustes, mermas y descuentos de stock en IndexedDB. |
 | [features/inventory/adapters/storage/localStorage/inventorySettingsRepository.js](../src/features/inventory/adapters/storage/localStorage/inventorySettingsRepository.js) | Lee la política de valoración desde la configuración local. |
 | [domain/tasa/exchangeRate.js](../src/domain/tasa/exchangeRate.js) | Normaliza y valida las tasas BCV y la tasa activa. |
@@ -213,6 +221,19 @@
 | [features/inventory/createInventoryFeature.js](../src/features/inventory/createInventoryFeature.js) | Ensambla los casos de uso con los adaptadores concretos del slice. |
 | [features/inventory/index.js](../src/features/inventory/index.js) | API pública con reglas y constantes de inventario usadas por otros slices. |
 
+#### `checkout/` — Venta, carrito y cobro
+
+| Archivo / carpeta | Función |
+|-------------------|---------|
+| [features/checkout/components/](../src/features/checkout/components) | Selección de productos, carrito, entrada de peso/unidades, cobro y ticket. |
+| [features/checkout/hooks/useCheckoutCart.js](../src/features/checkout/hooks/useCheckoutCart.js) | Estado del carrito persistido en `fruteria-cart` y operaciones sobre sus items. |
+| [features/checkout/domain/](../src/features/checkout/domain) | Totales, fotografía de venta y cálculos puros de pagos mixtos. |
+| [features/checkout/application/use-cases/confirmSale.js](../src/features/checkout/application/use-cases/confirmSale.js) | Coordina la creación de la venta y su persistencia atómica. |
+| [features/checkout/application/ports/salesRepository.js](../src/features/checkout/application/ports/salesRepository.js) | Contrato de persistencia de venta y consulta por rango usada por reportes. |
+| [features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository.js](../src/features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository.js) | Persiste la venta, el descuento de stock y el movimiento en una transacción. |
+| [features/checkout/createCheckoutFeature.js](../src/features/checkout/createCheckoutFeature.js) | Ensambla el caso de uso de confirmación con el repositorio. |
+| [features/checkout/index.js](../src/features/checkout/index.js) | API pública de presentación, carrito y reglas de checkout. |
+
 #### `TasaBcv/` — Histórico de tasas BCV
 
 | Archivo | Función |
@@ -230,7 +251,7 @@
 | `products` | Catálogo de productos (precio USD, `um`, `ramoId`). | [Products.jsx](../src/features/catalog/components/Products.jsx), [indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) |
 | `categories` | Categorías con ícono y `ramoId`. | [Categories.jsx](../src/features/catalog/components/Categories.jsx), [indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) |
 | `ramos` | Ramos comerciales. | [RamosComerciales.jsx](../src/features/catalog/components/RamosComerciales.jsx), [indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) |
-| `sales` | Ventas realizadas (cabecera + items). | [App.jsx](../src/App.jsx) (al cobrar), [db.js](../src/utils/db.js) |
+| `sales` | Ventas realizadas (cabecera + items). | [confirmSale.js](../src/features/checkout/application/use-cases/confirmSale.js), [indexedDbSalesRepository.js](../src/features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository.js) |
 | `stock_movements` | Historial de movimientos de stock (`entrada`, `merma`, `ajuste`, `venta`). | [Inventory.jsx](../src/features/inventory/components/Inventory.jsx), [App.jsx](../src/App.jsx) (al cobrar) |
 | `historico_tasas` | Historial de tasas BCV registradas. | [manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js) |
 | `logs` | Eventos del sistema (INFO/WARNING/ERROR/FATAL/ALERT). | [manageSystemLogs.js](../src/application/use-cases/manageSystemLogs.js), [indexedDbSystemLogRepository.js](../src/adapters/persistence/indexeddb/indexedDbSystemLogRepository.js) |
@@ -254,13 +275,13 @@
 
 | Necesidad | Archivo(s) a editar |
 |-----------|---------------------|
-| Cambiar UI de productos en venta | [ProductGrid.jsx](../src/components/ProductGrid.jsx), [ProductCard.jsx](../src/components/ProductCard.jsx) |
-| Cambiar UI del carrito | [Ticket.jsx](../src/components/Ticket.jsx), [CartModal.jsx](../src/components/CartModal.jsx) |
-| Modificar flujo de cobro | [PaymentModal.jsx](../src/components/PaymentModal.jsx), [App.jsx](../src/App.jsx) (handler de pago) |
+| Cambiar UI de productos en venta | [ProductGrid.jsx](../src/features/checkout/components/ProductGrid.jsx), [ProductCard.jsx](../src/features/checkout/components/ProductCard.jsx) |
+| Cambiar UI del carrito | [Ticket.jsx](../src/features/checkout/components/Ticket.jsx), [CartModal.jsx](../src/features/checkout/components/CartModal.jsx) |
+| Modificar flujo de cobro | [PaymentModal.jsx](../src/features/checkout/components/PaymentModal.jsx), [App.jsx](../src/App.jsx) (coordinación de pago) |
 | Cambiar formato de moneda | [format.js](../src/utils/format.js) |
 | Agregar/quitar campo de producto | [Products.jsx](../src/features/catalog/components/Products.jsx), [catalogProducts.js](../src/features/catalog/application/use-cases/catalogProducts.js), [defaultProducts.js](../src/features/catalog/data/defaultProducts.js); si cambia keyPath o índices, [database.js](../src/shared/infrastructure/indexeddb/database.js) |
 | Cambiar tasa activa o histórico | [manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js), [activeExchangeRateRepository.js](../src/adapters/storage/localStorage/activeExchangeRateRepository.js) |
-| Personalizar ticket impresa | [TicketPreview.jsx](../src/components/TicketPreview.jsx) |
+| Personalizar ticket impresa | [TicketPreview.jsx](../src/features/checkout/components/TicketPreview.jsx) |
 | Gestión de PIN / 3 intentos | [PinPrompt.jsx](../src/components/PinPrompt.jsx), [verifyAdminPin.js](../src/application/use-cases/verifyAdminPin.js), [adminSession.js](../src/domain/security/adminSession.js), [webCryptoPinHasher.js](../src/adapters/security/webCryptoPinHasher.js) |
 | Inventario (stock, movimientos, descuento por venta) | [Inventory.jsx](../src/features/inventory/components/Inventory.jsx), [registerInventoryMovement.js](../src/features/inventory/application/use-cases/registerInventoryMovement.js), [indexedDbInventoryRepository.js](../src/features/inventory/adapters/persistence/indexeddb/indexedDbInventoryRepository.js), [App.jsx](../src/App.jsx) (caso de uso `confirmSale`) |
 | Método de valoración de inventario (configurable) | [SettingsModal.jsx](../src/components/SettingsModal.jsx), [inventoryMovement.js](../src/features/inventory/domain/inventoryMovement.js), [getInventoryValuationMethod.js](../src/features/inventory/application/use-cases/getInventoryValuationMethod.js) |
@@ -268,7 +289,7 @@
 | Backup / restaurar datos | [BackupModal.jsx](../src/components/BackupModal.jsx), [backupService.js](../src/utils/backupService.js) |
 | Reportes / PDFs | [SalesReportModal.jsx](../src/components/SalesReportModal.jsx), [pdfExport.js](../src/utils/pdfExport.js) |
 | Dashboard del día (KPIs, top, valor inventario) | [DashboardModal.jsx](../src/components/DashboardModal.jsx), [dashboard.js](../src/utils/dashboard.js), [dateRange.js](../src/utils/dateRange.js) |
-| Consultas y cálculos de reportes de ventas | [getSalesReports.js](../src/application/use-cases/getSalesReports.js), [salesReports.js](../src/domain/sales/salesReports.js), [indexedDbSalesRepository.js](../src/adapters/persistence/indexeddb/indexedDbSalesRepository.js) |
+| Consultas y cálculos de reportes de ventas | [getSalesReports.js](../src/application/use-cases/getSalesReports.js), [salesReports.js](../src/domain/sales/salesReports.js), [indexedDbSalesRepository.js](../src/features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository.js) |
 | Resumen de stock al tocar el badge del Header | [StockAlertModal.jsx](../src/features/inventory/components/StockAlertModal.jsx), [stockPolicy.js](../src/features/inventory/domain/stockPolicy.js) |
 | Inventario valorizado (valor del stock) | [InventoryValuationModal.jsx](../src/features/inventory/components/InventoryValuationModal.jsx), [getInventoryValuation.js](../src/features/inventory/application/use-cases/getInventoryValuation.js) |
 | Colores / tema | [App.jsx](../src/App.jsx) (lee `bgColor`/`textColor`), [SettingsModal.jsx](../src/components/SettingsModal.jsx) |

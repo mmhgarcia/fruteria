@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createConfirmSale } from '../src/application/use-cases/confirmSale'
+import { createConfirmSale } from '../src/features/checkout/application/use-cases/confirmSale'
 
 describe('confirmSale use case', () => {
   it('builds the sale snapshot and delegates atomic persistence to its port', async () => {

@@ -16,7 +16,7 @@ vi.mock('../src/shared/infrastructure/indexeddb/database', async () => {
 
 // Imports DESPUÉS del mock.
 const dbReal = await vi.importActual('../src/shared/infrastructure/indexeddb/database')
-const { registrarVentaAtomica } = await import('../src/adapters/persistence/indexeddb/indexedDbSalesRepository')
+const { registrarVentaAtomica } = await import('../src/features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository')
 const { DB_VERSION } = dbReal
 
 const STORES = ['products', 'categories', 'historico_tasas', 'sales', 'ramos', 'logs', 'stock_movements']

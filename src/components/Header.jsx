@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import CartModal from './CartModal'
+import { CartModal } from '../features/checkout'
 import { formatCurrency } from '../utils/format'
 import './Header.css'
 

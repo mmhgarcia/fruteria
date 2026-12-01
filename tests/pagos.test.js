@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { redondear2, totalPagado, calcularSaldo, calcularVuelto, pagoEsValido } from '../src/utils/pagos'
+import { redondear2, totalPagado, calcularSaldo, calcularVuelto, pagoEsValido } from '../src/features/checkout/domain/payments'
 
 describe('redondear2', () => {
   it('redondea a 2 decimales', () => {

@@ -1,4 +1,4 @@
-import { formatQty, formatCurrency } from '../utils/format'
+import { formatQty, formatCurrency } from '../../../utils/format'
 import './Ticket.css'
 
 function Ticket({

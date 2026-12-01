@@ -1,5 +1,5 @@
-import { createIndexedDbSalesRepository } from '../adapters/persistence/indexeddb/indexedDbSalesRepository'
-import { createConfirmSale } from '../application/use-cases/confirmSale'
+import { createIndexedDbSalesRepository } from '../features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository'
+import { createCheckoutFeature } from '../features/checkout/createCheckoutFeature'
 import { createInventoryFeature } from '../features/inventory/createInventoryFeature'
 import { createIndexedDbCatalogRepository } from '../features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository'
 import { createIndexedDbExchangeRateRepository } from '../adapters/persistence/indexeddb/indexedDbExchangeRateRepository'
@@ -74,7 +74,8 @@ const alertReadAtRepository = createLocalStorageAlertReadAtRepository()
 const adminSessionRepository = createLocalStorageAdminSessionRepository()
 const pinHasher = createWebCryptoPinHasher()
 
-export const confirmSale = createConfirmSale({ salesRepository })
+export const checkoutUseCases = createCheckoutFeature({ salesRepository })
+export const { confirmSale } = checkoutUseCases
 export const getSalesSummaryReport = createGetSalesSummaryReport({ salesRepository })
 export const getBestSellingReport = createGetBestSellingReport({ salesRepository })
 export const getDailyTicketsReport = createGetDailyTicketsReport({ salesRepository })

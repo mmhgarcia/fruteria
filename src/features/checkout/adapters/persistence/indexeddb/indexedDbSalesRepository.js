@@ -1,8 +1,8 @@
-import { openDB } from '../../../shared/infrastructure/indexeddb/database'
+import { openDB } from '../../../../../shared/infrastructure/indexeddb/database'
 import {
   MOVEMENT_TYPES,
   calcularCambioStockVenta,
-} from '../../../features/inventory'
+} from '../../../../inventory'
 
 export async function registrarVentaAtomica({ sale, items }) {
   if (!sale) throw new Error('registrarVentaAtomica: sale requerida')
