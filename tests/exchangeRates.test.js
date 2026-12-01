@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   normalizeActiveExchangeRate,
   normalizeExchangeRate,
-} from '../src/domain/tasa/exchangeRate'
+} from '../src/features/exchange-rates/domain/exchangeRate'
 import {
   createAddExchangeRate,
   createGetLatestExchangeRate,
   createSetActiveExchangeRate,
   createUpdateExchangeRate,
-} from '../src/application/use-cases/manageExchangeRates'
+} from '../src/features/exchange-rates/application/use-cases/manageExchangeRates'
+import { createExchangeRatesFeature } from '../src/features/exchange-rates'
 
 describe('exchange rate domain and use cases', () => {
   it('normalizes valid rates and rejects invalid values or calendar dates', () => {
@@ -50,5 +51,26 @@ describe('exchange rate domain and use cases', () => {
     expect(createSetActiveExchangeRate({ activeExchangeRateRepository })('37.5')).toBe(37.5)
     expect(() => createSetActiveExchangeRate({ activeExchangeRateRepository })(0)).toThrow()
     expect(activeExchangeRateRepository.set).toHaveBeenCalledTimes(1)
+  })
+
+  it('assembles the feature API from injected repositories', async () => {
+    const exchangeRateRepository = {
+      getAll: vi.fn().mockResolvedValue([{ id: 2, tasa: 37 }]),
+      add: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+    }
+    const activeExchangeRateRepository = {
+      get: vi.fn().mockReturnValue(38),
+      set: vi.fn((rate) => rate),
+    }
+    const feature = createExchangeRatesFeature({
+      exchangeRateRepository,
+      activeExchangeRateRepository,
+    })
+
+    await expect(feature.getLatestExchangeRate()).resolves.toBe(37)
+    expect(feature.getActiveExchangeRate()).toBe(38)
+    expect(feature.setActiveExchangeRate('39')).toBe(39)
   })
 })

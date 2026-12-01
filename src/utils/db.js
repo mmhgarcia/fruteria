@@ -1,9 +1,14 @@
 import { DB_VERSION, openDB } from '../shared/infrastructure/indexeddb/database'
+import {
+  addBackupRecord,
+  deleteBackupRecord,
+  getBackupRecords,
+} from '../features/backup/adapters/persistence/indexeddb/indexedDbBackupRepository'
 
 export { DB_VERSION, openDB }
+export { addBackupRecord, deleteBackupRecord, getBackupRecords }
 
 const SALES_STORE_NAME = 'sales'
-const BACKUP_REGISTRY_STORE_NAME = 'backup_registry'
 
 export async function addSale(sale) {
   const db = await openDB()
@@ -61,42 +66,5 @@ export async function deleteSale(id) {
     const request = store.delete(id)
     request.onsuccess = () => resolve()
     request.onerror = () => reject(request.error)
-  })
-}
-
-// ── Registro de respaldos (backup_registry) ──
-
-export async function addBackupRecord(record) {
-  const db = await openDB()
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(BACKUP_REGISTRY_STORE_NAME, 'readwrite')
-    const store = tx.objectStore(BACKUP_REGISTRY_STORE_NAME)
-    store.put(record)
-    tx.oncomplete = () => resolve()
-    tx.onerror = () => reject(tx.error)
-    tx.onabort = () => reject(tx.error)
-  })
-}
-
-export async function getBackupRecords() {
-  const db = await openDB()
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(BACKUP_REGISTRY_STORE_NAME, 'readonly')
-    const store = tx.objectStore(BACKUP_REGISTRY_STORE_NAME)
-    const request = store.getAll()
-    request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
-  })
-}
-
-export async function deleteBackupRecord(id) {
-  const db = await openDB()
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(BACKUP_REGISTRY_STORE_NAME, 'readwrite')
-    const store = tx.objectStore(BACKUP_REGISTRY_STORE_NAME)
-    store.delete(id)
-    tx.oncomplete = () => resolve()
-    tx.onerror = () => reject(tx.error)
-    tx.onabort = () => reject(tx.error)
   })
 }

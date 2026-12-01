@@ -2,13 +2,11 @@ import { useEffect, useState } from 'react'
 import { getRamoPorId } from '../features/catalog/data/catalogRamos'
 import {
   addSystemLog,
-  getRemainingAdminSessionTime,
-  hashAdminPin,
   SYSTEM_LOG_TYPES,
 } from '../app/compositionRoot'
 import { VALUATION_METHODS, VALUATION_LABELS } from '../features/inventory'
-import { normalizeAdminSessionDuration } from '../domain/security/adminSession'
-import BackupModal from './BackupModal'
+import { normalizeAdminSessionDuration } from '../features/security'
+import { BackupModal } from '../features/backup'
 import './SettingsModal.css'
 
 const COLOR_PRESETS = [
@@ -32,6 +30,8 @@ export default function SettingsModal({
   onOpenCategories,
   onOpenProducts,
   catalogUseCases,
+  securityUseCases,
+  backupUseCases,
   onLockNow,
 }) {
   const [companyName, setCompanyName] = useState(settings.companyName || '')
@@ -53,7 +53,7 @@ export default function SettingsModal({
   const [saveError, setSaveError] = useState('')
   const [sessionHoras, setSessionHoras] = useState(settings.sessionHoras ?? 8)
   const [sessionMinutos, setSessionMinutos] = useState(settings.sessionMinutos ?? 0)
-  const [sesionInfo, setSesionInfo] = useState(getRemainingAdminSessionTime)
+  const [sesionInfo, setSesionInfo] = useState(securityUseCases.getRemainingAdminSessionTime)
   const [valuationMethod, setValuationMethod] = useState(
     settings.valuationMethod || VALUATION_METHODS.WEIGHTED_AVG,
   )
@@ -106,7 +106,7 @@ export default function SettingsModal({
       }
       const sessionDuration = normalizeAdminSessionDuration(sessionHoras, sessionMinutos)
 
-      const hashedPin = pin ? await hashAdminPin(pin) : (settings.pin || '')
+      const hashedPin = pin ? await securityUseCases.hashAdminPin(pin) : (settings.pin || '')
       await onSave({
         companyName: companyName.trim() || 'Mi Negocio',
         companyAddress: companyAddress.trim(),
@@ -444,6 +444,8 @@ export default function SettingsModal({
         {showBackup && (
           <BackupModal
             settings={settings}
+            securityUseCases={securityUseCases}
+            backupUseCases={backupUseCases}
             onClose={() => setShowBackup(false)}
             onImportComplete={() => {
               setShowBackup(false)

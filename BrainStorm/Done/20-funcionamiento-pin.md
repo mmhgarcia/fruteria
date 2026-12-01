@@ -54,7 +54,7 @@ flowchart TD
 
 ---
 
-## Validación en PinPrompt (`src/components/PinPrompt.jsx`)
+## Validación en PinPrompt (`src/features/security/components/PinPrompt.jsx`)
 
 ### Detección del formato
 - `isHashed` = regex `/^[0-9a-f]{64}$/` sobre el PIN almacenado
@@ -103,10 +103,10 @@ correcto = (enteredHash === pin) || (entered === pin)  // hash o legacy
 
 ## Archivos Relacionados
 
-- `src/components/PinPrompt.jsx` + `PinPrompt.css`
+- `src/features/security/components/PinPrompt.jsx` + `PinPrompt.css`
 - `src/components/SettingsModal.jsx`
 - `src/components/Header.jsx` (badge de alertas)
-- `src/components/LogsViewerModal.jsx`
+- `src/features/logs/components/LogsViewerModal.jsx`
 - `src/utils/hash.js`
 - `src/utils/logService.js`
 - `src/App.jsx` (orquestación del flujo)
@@ -157,7 +157,7 @@ correcto = (enteredHash === pin) || (entered === pin)  // hash o legacy
 ### Archivos tocados
 - `src/utils/session.js` (nuevo)
 - `src/components/SettingsModal.jsx` + CSS
-- `src/components/PinPrompt.jsx` + CSS
+- `src/features/security/components/PinPrompt.jsx` + CSS
 - `src/components/SideMenu.jsx` + CSS
 - `src/App.jsx`
 

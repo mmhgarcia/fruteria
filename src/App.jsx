@@ -1,6 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
-import { useApplicationSettings } from './hooks/useApplicationSettings'
-import { useActiveExchangeRate } from './hooks/useActiveExchangeRate'
+import { useApplicationSettings } from './features/settings'
 import Header from './components/Header'
 import {
   PaymentModal,
@@ -12,50 +11,45 @@ import {
 } from './features/checkout'
 import SideMenu from './components/SideMenu'
 import SettingsModal from './components/SettingsModal'
-import PinPrompt from './components/PinPrompt'
 import RamoSetup from './components/RamoSetup'
-import TasaBcv from './features/TasaBcv/components/TasaBcv'
 import {
   BestSellingProductsModal,
   DailyTicketsModal,
   SalesReportModal,
 } from './features/reports'
+import { TasaBcv, useActiveExchangeRate } from './features/exchange-rates'
+import { LogsViewerModal, SYSTEM_LOG_TYPES } from './features/logs'
+import { PinPrompt } from './features/security'
 import InventoryValuationModal from './features/inventory/components/InventoryValuationModal'
 import DashboardModal from './components/DashboardModal'
-import LogsViewerModal from './components/LogsViewerModal'
 import Categories from './features/catalog/components/Categories'
 import Products from './features/catalog/components/Products'
 import RamosComerciales from './features/catalog/components/RamosComerciales'
 import Inventory from './features/inventory/components/Inventory'
 import StockAlertModal from './features/inventory/components/StockAlertModal'
 import {
-  addSystemLog,
   catalogUseCases,
   checkoutUseCases,
-  endAdminSession,
-  getAlertReadAt,
-  getAdminSession,
   getCatalogProducts,
-  getUnreadAlertCount,
   inventoryUseCases,
   reportsUseCases,
-  isAdminSessionActive,
-  markAlertsRead,
+  exchangeRatesUseCases,
+  logsUseCases,
+  securityUseCases,
+  settingsUseCases,
+  backupUseCases,
   seedCatalogProducts,
   saveCatalogProduct,
   getCatalogCategories,
   seedCatalogCategories,
   saveCatalogCategory,
-  startAdminSession,
-  SYSTEM_LOG_TYPES,
 } from './app/compositionRoot'
 import { calculateStockAlerts } from './features/inventory'
 import { getRamoPorId } from './features/catalog/data/catalogRamos'
-import { runAutoBackupIfDue } from './utils/backupService'
 import './App.css'
 
 function App() {
-  const [tasa, setTasa] = useActiveExchangeRate()
+  const [tasa, setTasa] = useActiveExchangeRate(exchangeRatesUseCases)
   const {
     cart,
     setCart,
@@ -76,7 +70,7 @@ function App() {
   const [categories, setCategories] = useState([])
   const [loadingProducts, setLoadingProducts] = useState(true)
   const [loadingCategories, setLoadingCategories] = useState(true)
-  const [settings, setSettings] = useApplicationSettings({
+  const [settings, setSettings] = useApplicationSettings(settingsUseCases, {
     companyName: 'Frutería POS',
     companyAddress: '',
     companyContact: '',
@@ -94,7 +88,7 @@ function App() {
   const [pinPromptMode, setPinPromptMode] = useState('config')
   const [alertCount, setAlertCount] = useState(0)
   const [stockAlerts, setStockAlerts] = useState({ agotados: 0, pedidos: 0, sinDefinir: 0, total: 0, items: [] })
-  const [sesionActiva, setSesionActiva] = useState(isAdminSessionActive)
+  const [sesionActiva, setSesionActiva] = useState(securityUseCases.isAdminSessionActive)
   const [showTasa, setShowTasa] = useState(false)
   const [showSalesReport, setShowSalesReport] = useState(false)
   const [showBestSelling, setShowBestSelling] = useState(false)
@@ -109,11 +103,11 @@ function App() {
   const [alertaStockVenta, setAlertaStockVenta] = useState(null)
   const [paymentSubmitting, setPaymentSubmitting] = useState(false)
 
-  const [lastAlertReadAt, setLastAlertReadAt] = useState(getAlertReadAt)
+  const [lastAlertReadAt, setLastAlertReadAt] = useState(logsUseCases.getAlertReadAt)
 
   async function refreshAlertCount() {
     try {
-      setAlertCount(await getUnreadAlertCount())
+      setAlertCount(await logsUseCases.getUnreadAlertCount())
       return true
     } catch (error) {
       console.error('Error al actualizar el contador de alertas:', error)
@@ -147,7 +141,7 @@ function App() {
 
   useEffect(() => {
     if (!settings.pin || !sesionActiva) return
-    const session = getAdminSession()
+    const session = securityUseCases.getAdminSession()
     if (!session) {
       setSesionActiva(false)
       return
@@ -155,7 +149,7 @@ function App() {
 
     const timeout = window.setTimeout(() => {
       try {
-        endAdminSession()
+        securityUseCases.endAdminSession()
       } catch (error) {
         console.error('No se pudo limpiar la sesión vencida:', error)
       } finally {
@@ -186,7 +180,7 @@ function App() {
   }
 
   const handleLockNow = () => {
-    endAdminSession()
+    securityUseCases.endAdminSession()
     setSesionActiva(false)
   }
 
@@ -205,14 +199,14 @@ function App() {
   }
 
   const handleAlertRead = async () => {
-    const readAt = await markAlertsRead()
+    const readAt = await logsUseCases.markAlertsRead()
     setLastAlertReadAt(readAt)
     setAlertCount(0)
   }
 
   const handleRamoSeleccionado = async (ramo) => {
     try {
-      await addSystemLog(SYSTEM_LOG_TYPES.INFO, 'Ramo comercial asignado', {
+      await logsUseCases.addSystemLog(SYSTEM_LOG_TYPES.INFO, 'Ramo comercial asignado', {
         ramoId: ramo.id,
         ramoName: ramo.name,
         timestamp: new Date().toISOString(),
@@ -247,7 +241,7 @@ function App() {
     refreshAlertCount()
     refreshStockAlerts()
     // Backup automático (SPEC-001): si falta el respaldo del día previo, lo crea. Best-effort.
-    runAutoBackupIfDue({
+    backupUseCases.runAutoBackupIfDue({
       onStart: () => setBackupInProgress(true),
     })
       .catch(() => {})
@@ -367,7 +361,7 @@ function App() {
 
       // Log de alerta consolidado (best-effort, fuera de la tx).
       if (alertas.length > 0) {
-        addSystemLog(SYSTEM_LOG_TYPES.ALERT, 'Stock por reponer tras venta', {
+        logsUseCases.addSystemLog(SYSTEM_LOG_TYPES.ALERT, 'Stock por reponer tras venta', {
           saleId,
           productos: alertas.map((a) => ({
             id: a.id,
@@ -536,6 +530,8 @@ function App() {
         <SettingsModal
           settings={settings}
           catalogUseCases={catalogUseCases}
+          securityUseCases={securityUseCases}
+          backupUseCases={backupUseCases}
           onSave={setSettings}
           onLockNow={handleLockNow}
           onClose={() => setSettingsOpen(false)}
@@ -566,6 +562,7 @@ function App() {
         <TasaBcv
           onClose={() => setShowTasa(false)}
           onTasaChange={setTasa}
+          exchangeRatesUseCases={exchangeRatesUseCases}
         />
       )}
 
@@ -619,6 +616,7 @@ function App() {
 
       {showLogs && (
         <LogsViewerModal
+          logsUseCases={logsUseCases}
           onClose={() => setShowLogs(false)}
           onAlertRead={handleAlertRead}
           onLogsCleared={async () => {
@@ -682,12 +680,13 @@ function App() {
           pin={settings.pin}
           mode={pinPromptMode}
           required={pinPromptMode === 'login'}
+          securityUseCases={securityUseCases}
           onSuccess={({ upgradedPin } = {}) => {
             try {
               if (upgradedPin) {
                 setSettings((previous) => ({ ...previous, pin: upgradedPin }))
               }
-              startAdminSession(settings.sessionHoras ?? 8, settings.sessionMinutos ?? 0)
+              securityUseCases.startAdminSession(settings.sessionHoras ?? 8, settings.sessionMinutos ?? 0)
               setSesionActiva(true)
               setPinPromptOpen(false)
               if (pinPromptMode === 'config') {

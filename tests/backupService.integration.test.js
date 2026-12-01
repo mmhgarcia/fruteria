@@ -3,12 +3,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 // Polyfill de IndexedDB en memoria ANTES de importar nuestros módulos.
 import 'fake-indexeddb/auto'
 
-// backupService y db.js usan addLog; lo mockeamos para no depender del store de logs.
-vi.mock('../src/utils/logService', () => ({
-  LOG_TYPES: { INFO: 'INFO', WARNING: 'WARNING', ERROR: 'ERROR', FATAL: 'FATAL', ALERT: 'ALERT' },
-  addLog: vi.fn().mockResolvedValue({}),
-}))
-
 import { openDB, DB_VERSION, getBackupRecords, addBackupRecord } from '../src/utils/db'
 import {
   createBackup,

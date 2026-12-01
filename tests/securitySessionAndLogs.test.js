@@ -5,24 +5,26 @@ import {
   createAdminSession,
   normalizePinBlockUntil,
   normalizeAdminSessionDuration,
-} from '../src/domain/security/adminSession'
+} from '../src/features/security/domain/adminSession'
 import {
   countUnreadAlerts,
   createSystemLog,
   filterSystemLogs,
   sanitizeSystemLogEntry,
   SYSTEM_LOG_TYPES,
-} from '../src/domain/security/systemLog'
+} from '../src/features/logs/domain/systemLog'
 import {
   createEndAdminSession,
   createGetAdminSession,
   createStartAdminSession,
-} from '../src/application/use-cases/manageAdminSession'
-import { createVerifyAdminPin } from '../src/application/use-cases/verifyAdminPin'
+} from '../src/features/security/application/use-cases/manageAdminSession'
+import { createVerifyAdminPin } from '../src/features/security/application/use-cases/verifyAdminPin'
 import {
   createAddSystemLog,
   createGetUnreadAlertCount,
-} from '../src/application/use-cases/manageSystemLogs'
+} from '../src/features/logs/application/use-cases/manageSystemLogs'
+import { createLogsFeature } from '../src/features/logs'
+import { createSecurityFeature } from '../src/features/security'
 
 describe('admin session and security domain', () => {
   const now = new Date('2026-12-01T12:00:00.000Z')
@@ -59,6 +61,36 @@ describe('admin session and security domain', () => {
     expect(normalizePinBlockUntil('2026-12-01T12:05:00.000Z', now)).toEqual(
       new Date('2026-12-01T12:05:00.000Z'),
     )
+  })
+
+  it('records failed PIN attempts through the injected audit port', async () => {
+    const securityAuditPort = { recordFailedPinAttempts: vi.fn().mockResolvedValue(1) }
+    const feature = createSecurityFeature({
+      adminSessionRepository: {},
+      pinHasher: { hash: vi.fn() },
+      securityAuditPort,
+    })
+
+    await expect(feature.recordFailedPinAttempts({
+      failedAttempts: 3,
+      mode: 'config',
+      userAgent: 'test-agent',
+    })).resolves.toBe(1)
+    expect(securityAuditPort.recordFailedPinAttempts).toHaveBeenCalledWith({
+      failedAttempts: 3,
+      mode: 'config',
+      userAgent: 'test-agent',
+      timestamp: expect.any(String),
+    })
+    expect(() => feature.recordFailedPinAttempts({
+      failedAttempts: 2,
+      mode: 'config',
+      userAgent: 'test-agent',
+    })).toThrow(/límite/)
+    expect(() => createSecurityFeature({
+      adminSessionRepository: {},
+      pinHasher: { hash: vi.fn() },
+    })).toThrow(/puerto de auditoría/)
   })
 })
 
@@ -126,5 +158,24 @@ describe('PIN verification and system logs', () => {
       entry: { id: 8, details: { failedAttempts: 3 } },
       changed: true,
     })
+  })
+
+  it('assembles log use cases from injected persistence ports', async () => {
+    const systemLogRepository = {
+      add: vi.fn().mockResolvedValue(1),
+      getAll: vi.fn().mockResolvedValue([
+        { type: SYSTEM_LOG_TYPES.ALERT, timestamp: '2026-12-01T12:02:00.000Z' },
+      ]),
+      clear: vi.fn().mockResolvedValue(undefined),
+    }
+    const alertReadAtRepository = {
+      get: vi.fn().mockReturnValue('2026-12-01T12:00:00.000Z'),
+      set: vi.fn((timestamp) => timestamp),
+    }
+    const feature = createLogsFeature({ systemLogRepository, alertReadAtRepository })
+
+    expect(feature.getAlertReadAt()).toBe('2026-12-01T12:00:00.000Z')
+    await expect(feature.getUnreadAlertCount()).resolves.toBe(1)
+    await expect(feature.addSystemLog(SYSTEM_LOG_TYPES.INFO, 'Aplicación iniciada')).resolves.toBe(1)
   })
 })

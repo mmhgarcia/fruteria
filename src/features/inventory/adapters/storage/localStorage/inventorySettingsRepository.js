@@ -1,5 +1,5 @@
 import { VALUATION_METHODS } from '../../../domain/inventoryMovement'
-import { getStoredSettings } from '../../../../../adapters/storage/localStorage/settingsRepository'
+import { getStoredSettings } from '../../../../../shared/infrastructure/localStorage/settingsStorage'
 
 export function getStoredValuationMethod() {
   const method = getStoredSettings()?.valuationMethod

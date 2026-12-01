@@ -5,7 +5,7 @@ import {
   PERSISTENT_LOCAL_STORAGE_KEYS,
   TRANSIENT_LOCAL_STORAGE_KEYS,
   BACKUP_SOURCES,
-} from '../src/backup/backupSchema'
+} from '../src/features/backup/domain/backupSchema'
 
 describe('backupSchema', () => {
   it('declara todas las stores de negocio (incluye la de stock y registros)', () => {

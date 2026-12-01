@@ -87,14 +87,22 @@ src/
 │   ├── SettingsModal.jsx# Configuración centralizada (Admin + Reportes + Colores + Backup + Logs)
 │   ├── SalesReportModal.jsx # Reporte de ventas
 │   ├── BackupModal.jsx  # Backup / exportación de datos
-│   ├── LogsViewerModal.jsx # Visor fullscreen de logs del sistema
-│   ├── LogsViewerModal.css
-│   └── PinPrompt.jsx    # Modal teclado numérico para PIN
+│   └── ...
 ├── features/
-│   └── TasaBcv/         # Feature: Histórico de tasas BCV
-│       ├── components/TasaBcv.jsx
-│       ├── hooks/useTasas.js
-│       └── services/tasaService.js
+│   ├── exchange-rates/  # Slice hexagonal: histórico BCV y tasa activa
+│   │   ├── components/TasaBcv.jsx
+│   │   ├── hooks/
+│   │   └── application/ domain/ adapters/
+│   ├── logs/            # Slice hexagonal: logs, alertas y visor
+│   │   ├── components/LogsViewerModal.jsx
+│   │   └── application/ domain/ adapters/
+│   ├── security/        # Slice hexagonal: PIN, sesión y auditoría inyectada
+│   │   ├── components/PinPrompt.jsx
+│   │   └── application/ domain/ adapters/
+│   ├── settings/        # Slice hexagonal: preferencias persistidas
+│   │   ├── hooks/useApplicationSettings.js
+│   │   └── application/ adapters/
+│   └── TasaBcv/services/tasaService.js # Fachada legacy de compatibilidad
 ├── utils/
 │   ├── backupService.js # Export/import de todas las stores IndexedDB
 │   ├── categories.js    # CRUD de categorías en IndexedDB
@@ -204,7 +212,8 @@ Toda la gestión administrativa está centralizada en **Configuración** (⚙️
 
 ## 📝 Feature: TasaBCV
 
-- Módulo separado en `src/features/TasaBcv/` con su propia estructura (componentes, hooks, servicios).
+- Slice hexagonal en `src/features/exchange-rates/`; UI y hooks reciben los casos de uso por inyección desde `App.jsx`.
+- `src/features/TasaBcv/services/tasaService.js` se conserva como fachada de compatibilidad legacy.
 - Permite registrar/modificar/eliminar tasas de cambio manualmente.
 - La tasa activa se carga desde `localStorage` y se usa para convertir USD → Bs al cobrar.
 
@@ -212,14 +221,14 @@ Toda la gestión administrativa está centralizada en **Configuración** (⚙️
 
 ## 🪵 Sistema de Logs
 
-`src/utils/logService.js` — Sistema de logs en IndexedDB con tipos:
+`src/utils/logService.js` — Fachada de compatibilidad hacia la feature Logs, que persiste en IndexedDB los tipos:
 - `INFO`, `WARNING`, `ERROR`, `FATAL`, `ALERT`
 
 **Funciones:** `addLog(type, message, details)`, `getLogs({ limit, type })`, `clearLogs()`
 
 Cada entrada: `{ type, message, details, timestamp }`.
 
-### 📋 Visor de Logs (`LogsViewerModal.jsx`)
+### 📋 Visor de Logs (`src/features/logs/components/LogsViewerModal.jsx`)
 - Pantalla completa (fuera del overlay de Settings)
 - Filtros por tipo con colores distintivos
 - Búsqueda por texto en mensaje y detalles

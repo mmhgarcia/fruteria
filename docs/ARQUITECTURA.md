@@ -52,6 +52,47 @@
 - **Persistencia:** consultas de la store `sales`; sin cambios al esquema IndexedDB ni a los datos.
 - **Validación del corte:** 11 pruebas enfocadas aprobadas para API de feature, cálculos, casos de uso, consulta IndexedDB y rangos de fecha.
 
+## 🔄 Continuidad: feature `exchange-rates`
+
+- **Estado:** dominio, casos de uso, puertos, adaptadores, hook y UI están agrupados bajo `src/features/exchange-rates`.
+- **Integración:** `App.jsx` recibe los casos de uso desde `compositionRoot` y los inyecta al hook y al componente; la UI del slice no importa la raíz global.
+- **Persistencia:** conserva el histórico BCV en `historico_tasas` y la tasa activa en `fruteria-tasa`; no cambia datos ni esquema.
+- **Compatibilidad:** `features/TasaBcv/services/tasaService.js` continúa como fachada para consumidores legacy; no forma parte del slice.
+- **Validación del corte:** 4 pruebas enfocadas aprobadas en dominio, casos de uso y ensamblaje del slice.
+
+## 🔄 Continuidad: feature `logs`
+
+- **Estado:** dominio, casos de uso, puertos, adaptadores y visor están agrupados bajo `src/features/logs`.
+- **Integración:** `App.jsx` inyecta los casos de uso al visor. La raíz de composición conserva exports legacy para consumidores que migrarán junto con Settings.
+- **Persistencia:** se conservan la store `logs` y la clave `fruteria-alert-read-at`; el saneamiento de PINs legacy permanece al leer y respaldar.
+- **Compatibilidad:** `src/utils/logService.js` sigue como fachada para consumidores anteriores.
+- **Validación del corte:** 6 pruebas enfocadas aprobadas entre dominio, ensamblaje y persistencia IndexedDB de Logs.
+
+## 🔄 Continuidad: feature `security`
+
+- **Estado:** dominio, casos de uso, puertos, adaptadores y `PinPrompt` están agrupados bajo `src/features/security`.
+- **Integración:** `App.jsx`, Settings y Backup reciben los casos de uso por inyección; Security no depende directamente de Logs.
+- **Auditoría:** el puerto `securityAuditPort` es implementado en la raíz de composición mediante `logsUseCases`, preservando la alerta tras tres intentos fallidos.
+- **Persistencia:** se mantienen `fruteria-auth-session`, `fruteria-pin-blocked-until` y PIN con hash SHA-256.
+- **Compatibilidad:** `src/utils/hash.js` y `src/utils/session.js` permanecen como fachadas temporales.
+- **Validación del corte:** 4 pruebas enfocadas aprobadas en dominio, sesión, verificación de PIN y auditoría inyectada.
+
+## 🔄 Continuidad: feature `settings`
+
+- **Estado:** casos de uso, puerto, adaptador y hook están agrupados bajo `src/features/settings`.
+- **Composición:** `SettingsModal` permanece en la aplicación y coordina preferencias, Security, Inventory, Exchange Rates, Logs y Backup.
+- **Almacenamiento:** conserva la clave `fruteria-settings`; la infraestructura compartida fusiona actualizaciones para preservar campos administrados por otras features.
+- **Integración:** Inventory lee la política de valoración desde el documento compartido sin depender del adaptador de Settings.
+- **Validación del corte:** 4 pruebas enfocadas aprobadas para casos de uso, ensamblaje y preservación de campos compartidos.
+
+## 🔄 Continuidad: feature `backup`
+
+- **Estado:** dominio, casos de uso, puertos, adaptadores y `BackupModal` están agrupados bajo `src/features/backup`.
+- **Integración:** `App.jsx` y `SettingsModal` reciben los casos de uso por inyección; la raíz de composición conecta persistencia, hashing de Security y auditoría de Logs.
+- **Persistencia:** se conservan las stores respaldables, `backup_registry` y las claves existentes de localStorage; el esquema de IndexedDB no cambia.
+- **Compatibilidad:** `src/utils/backupService.js` y las operaciones de backup exportadas por `src/utils/db.js` permanecen como fachadas.
+- **Validación del corte:** 34 pruebas enfocadas aprobadas para esquema, envelope, ciclo de respaldos y registro IndexedDB.
+
 ---
 
 ## 📂 Índice de Archivos por Función
@@ -90,7 +131,7 @@
 | [SettingsModal.jsx](../src/components/SettingsModal.jsx) | Configuración centralizada: empresa, PIN, tasa, ramos, categorías, productos, reportes, backup, logs, colores. |
 | [RamoSetup.jsx](../src/components/RamoSetup.jsx) | Wizard inicial para asignar el **ramo comercial** cuando la app arranca por primera vez. |
 | [RamoSelector.jsx](../src/features/catalog/components/RamoSelector.jsx) | Dropdown reutilizable de selección de ramo. |
-| [PinPrompt.jsx](../src/components/PinPrompt.jsx) | Teclado de PIN; tres fallos generan una alerta sin guardar el PIN ingresado y activan bloqueo persistente. |
+| [PinPrompt.jsx](../src/features/security/components/PinPrompt.jsx) | Teclado de PIN; tres fallos generan una alerta sin guardar el PIN ingresado y activan bloqueo persistente. |
 
 #### Administración
 
@@ -108,8 +149,8 @@
 | Componente | Función |
 |------------|---------|
 | [DashboardModal.jsx](../src/components/DashboardModal.jsx) | Compositor de KPIs y top de ventas con alertas y valoración de Inventario; recibe dependencias por inyección. |
-| [BackupModal.jsx](../src/components/BackupModal.jsx) | Exportar/importar backup completo (todas las stores IndexedDB). |
-| [LogsViewerModal.jsx](../src/components/LogsViewerModal.jsx) | Visor fullscreen de logs (filtros por tipo, búsqueda, marcar leídas, limpiar) mediante casos de uso. |
+| [BackupModal.jsx](../src/features/backup/components/BackupModal.jsx) | Exportar/importar backups con casos de uso inyectados. |
+| [LogsViewerModal.jsx](../src/features/logs/components/LogsViewerModal.jsx) | Visor fullscreen de logs (filtros por tipo, búsqueda, marcar leídas, limpiar) mediante casos de uso inyectados. |
 
 ---
 
@@ -117,10 +158,10 @@
 
 | Archivo | Función | Stores IndexedDB |
 |---------|---------|------------------|
-| [db.js](../src/utils/db.js) | Operaciones de ventas y registros de backup; conserva exports de compatibilidad para abrir la DB. El CRUD de productos está en `features/catalog`. | `sales`, `backup_registry` |
+| [db.js](../src/utils/db.js) | Operaciones de ventas y exports de compatibilidad para el registro de backups y apertura de DB. El CRUD de productos está en `features/catalog`. | `sales`, `backup_registry` |
 | [dashboard.js](../src/utils/dashboard.js) | Fachada de compatibilidad para combinar métricas de dominio con alertas e inventario del dashboard. | — |
-| [backupService.js](../src/utils/backupService.js) | Export/import de stores respaldables y localStorage usando `backupSchema.js`. | — |
-| [logService.js](../src/utils/logService.js) | Fachada de compatibilidad para los casos de uso de logs. | — |
+| [backupService.js](../src/utils/backupService.js) | Fachada de compatibilidad para los casos de uso de la feature Backup. | — |
+| [logService.js](../src/utils/logService.js) | Fachada de compatibilidad para la API de la feature Logs. | — |
 | [format.js](../src/utils/format.js) | `formatCurrency` (Bs/USD, locale Venezuela), `formatQty` (kg/unidad). | — |
 | [hash.js](../src/utils/hash.js) | Fachada `hashPin` a Web Crypto SHA-256 (64 chars hex); sin fallback débil. | — |
 | [session.js](../src/utils/session.js) | Fachada de compatibilidad para sesión administrativa y bloqueo de PIN. | — |
@@ -132,7 +173,9 @@
 |---------|---------|
 | [app/compositionRoot.js](../src/app/compositionRoot.js) | Conecta los casos de uso con sus adaptadores concretos. |
 | [shared/infrastructure/indexeddb/database.js](../src/shared/infrastructure/indexeddb/database.js) | Esquema compartido de stores y migraciones explícitas versionadas de `fruteria-db`. |
-| [backup/backupSchema.js](../src/backup/backupSchema.js) | Deriva las stores respaldables de la definición compartida de IndexedDB. |
+| [features/backup/domain/backupSchema.js](../src/features/backup/domain/backupSchema.js) | Deriva las stores respaldables de la definición compartida de IndexedDB y declara las claves locales persistentes. |
+| [features/backup/application/use-cases/backupService.js](../src/features/backup/application/use-cases/backupService.js) | Casos de uso de creación, validación, restauración, exportación y snapshots automáticos. |
+| [features/backup/adapters/persistence/indexeddb/indexedDbBackupRepository.js](../src/features/backup/adapters/persistence/indexeddb/indexedDbBackupRepository.js) | Lee, restaura y administra el registro de backups en IndexedDB. |
 | [features/catalog/application/ports/catalogRepository.js](../src/features/catalog/application/ports/catalogRepository.js) | Puerto de persistencia del catálogo, definido dentro de la feature. |
 | [features/catalog/domain/](../src/features/catalog/domain) | Normalización de productos, categorías y ramos; ordenamiento puro de categorías. |
 | [features/catalog/data/](../src/features/catalog/data) | Datos semilla del catálogo y lookup de ramos. |
@@ -157,30 +200,32 @@
 | [features/reports/adapters/persistence/indexeddb/indexedDbSalesReportsRepository.js](../src/features/reports/adapters/persistence/indexeddb/indexedDbSalesReportsRepository.js) | Consulta ventas por rango en modo de solo lectura. |
 | [features/inventory/adapters/persistence/indexeddb/indexedDbInventoryRepository.js](../src/features/inventory/adapters/persistence/indexeddb/indexedDbInventoryRepository.js) | Consulta productos/historial y persiste entradas, ajustes, mermas y descuentos de stock en IndexedDB. |
 | [features/inventory/adapters/storage/localStorage/inventorySettingsRepository.js](../src/features/inventory/adapters/storage/localStorage/inventorySettingsRepository.js) | Lee la política de valoración desde la configuración local. |
-| [domain/tasa/exchangeRate.js](../src/domain/tasa/exchangeRate.js) | Normaliza y valida las tasas BCV y la tasa activa. |
-| [application/ports/exchangeRateRepository.js](../src/application/ports/exchangeRateRepository.js) | Contrato del histórico de tasas BCV. |
-| [application/ports/activeExchangeRateRepository.js](../src/application/ports/activeExchangeRateRepository.js) | Contrato para la tasa activa del POS. |
-| [application/ports/settingsRepository.js](../src/application/ports/settingsRepository.js) | Contrato de lectura y persistencia de configuración general. |
-| [application/use-cases/manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js) | Casos de uso para el histórico y tasa activa BCV. |
-| [application/use-cases/manageSettings.js](../src/application/use-cases/manageSettings.js) | Casos de uso de lectura y guardado de configuración. |
-| [adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js) | CRUD del histórico BCV en `historico_tasas`. |
-| [adapters/storage/localStorage/activeExchangeRateRepository.js](../src/adapters/storage/localStorage/activeExchangeRateRepository.js) | Persistencia de la tasa activa en `fruteria-tasa`. |
-| [adapters/storage/localStorage/settingsRepository.js](../src/adapters/storage/localStorage/settingsRepository.js) | Persistencia de preferencias en `fruteria-settings`. |
-| [hooks/useApplicationSettings.js](../src/hooks/useApplicationSettings.js) | Estado React de configuración, sincronizado mediante los casos de uso. |
-| [hooks/useActiveExchangeRate.js](../src/hooks/useActiveExchangeRate.js) | Estado React de la tasa activa, sincronizado mediante los casos de uso. |
-| [domain/security/adminSession.js](../src/domain/security/adminSession.js) | Reglas de duración, expiración y bloqueo por intentos fallidos del PIN. |
-| [domain/security/systemLog.js](../src/domain/security/systemLog.js) | Tipos, validación, orden/filtros y conteo de alertas no leídas. |
-| [application/use-cases/manageAdminSession.js](../src/application/use-cases/manageAdminSession.js) | Inicia, consulta y bloquea sesiones administrativas y el PIN. |
-| [application/use-cases/verifyAdminPin.js](../src/application/use-cases/verifyAdminPin.js) | Hash y verificación de PIN, con migración de valores legacy a SHA-256. |
-| [application/use-cases/manageSystemLogs.js](../src/application/use-cases/manageSystemLogs.js) | Alta, consulta, limpieza y lectura de logs/alertas. |
-| [adapters/persistence/indexeddb/indexedDbSystemLogRepository.js](../src/adapters/persistence/indexeddb/indexedDbSystemLogRepository.js) | Persistencia de logs en IndexedDB; elimina PINs legacy de los detalles al leerlos. |
-| [adapters/storage/localStorage/adminSessionRepository.js](../src/adapters/storage/localStorage/adminSessionRepository.js) | Persistencia local de sesión y bloqueo temporal por PIN. |
-| [adapters/storage/localStorage/alertReadAtRepository.js](../src/adapters/storage/localStorage/alertReadAtRepository.js) | Persistencia del instante de lectura de alertas. |
-| [adapters/security/webCryptoPinHasher.js](../src/adapters/security/webCryptoPinHasher.js) | Hash SHA-256 con Web Crypto; no usa algoritmos fallback débiles. |
-| [application/ports/systemLogRepository.js](../src/application/ports/systemLogRepository.js) | Contrato de persistencia de logs. |
-| [application/ports/alertReadAtRepository.js](../src/application/ports/alertReadAtRepository.js) | Contrato para registrar cuándo se leyeron las alertas. |
-| [application/ports/adminSessionRepository.js](../src/application/ports/adminSessionRepository.js) | Contrato de persistencia de sesión y bloqueo de PIN. |
-| [application/ports/pinHasher.js](../src/application/ports/pinHasher.js) | Contrato de hashing criptográfico del PIN. |
+| [features/exchange-rates/domain/exchangeRate.js](../src/features/exchange-rates/domain/exchangeRate.js) | Normaliza y valida las tasas BCV y la tasa activa. |
+| [features/exchange-rates/application/ports/exchangeRateRepository.js](../src/features/exchange-rates/application/ports/exchangeRateRepository.js) | Contrato del histórico de tasas BCV. |
+| [features/exchange-rates/application/ports/activeExchangeRateRepository.js](../src/features/exchange-rates/application/ports/activeExchangeRateRepository.js) | Contrato para la tasa activa del POS. |
+| [features/settings/application/ports/settingsRepository.js](../src/features/settings/application/ports/settingsRepository.js) | Contrato de lectura y persistencia de configuración. |
+| [features/exchange-rates/application/use-cases/manageExchangeRates.js](../src/features/exchange-rates/application/use-cases/manageExchangeRates.js) | Casos de uso para el histórico y tasa activa BCV. |
+| [features/settings/application/use-cases/manageSettings.js](../src/features/settings/application/use-cases/manageSettings.js) | Casos de uso de lectura y guardado de configuración. |
+| [features/exchange-rates/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js](../src/features/exchange-rates/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js) | CRUD del histórico BCV en `historico_tasas`. |
+| [features/exchange-rates/adapters/storage/localStorage/activeExchangeRateRepository.js](../src/features/exchange-rates/adapters/storage/localStorage/activeExchangeRateRepository.js) | Persistencia de la tasa activa en `fruteria-tasa`. |
+| [features/settings/adapters/storage/localStorage/settingsRepository.js](../src/features/settings/adapters/storage/localStorage/settingsRepository.js) | Adaptador de preferencias sobre el documento compartido `fruteria-settings`. |
+| [features/settings/hooks/useApplicationSettings.js](../src/features/settings/hooks/useApplicationSettings.js) | Estado React de configuración, sincronizado mediante casos de uso inyectados. |
+| [shared/infrastructure/localStorage/settingsStorage.js](../src/shared/infrastructure/localStorage/settingsStorage.js) | Lee y fusiona el documento local compartido sin sobrescribir campos de otras features. |
+| [features/exchange-rates/hooks/useActiveExchangeRate.js](../src/features/exchange-rates/hooks/useActiveExchangeRate.js) | Estado React de la tasa activa, sincronizado mediante los casos de uso inyectados. |
+| [features/security/domain/adminSession.js](../src/features/security/domain/adminSession.js) | Reglas de duración, expiración y bloqueo por intentos fallidos del PIN. |
+| [features/logs/domain/systemLog.js](../src/features/logs/domain/systemLog.js) | Tipos, validación, orden/filtros, saneamiento y conteo de alertas no leídas. |
+| [features/security/application/use-cases/manageAdminSession.js](../src/features/security/application/use-cases/manageAdminSession.js) | Inicia, consulta y bloquea sesiones administrativas y el PIN. |
+| [features/security/application/use-cases/verifyAdminPin.js](../src/features/security/application/use-cases/verifyAdminPin.js) | Hash y verificación de PIN, con migración de valores legacy a SHA-256. |
+| [features/logs/application/use-cases/manageSystemLogs.js](../src/features/logs/application/use-cases/manageSystemLogs.js) | Alta, consulta, limpieza y lectura de logs/alertas. |
+| [features/logs/adapters/persistence/indexeddb/indexedDbSystemLogRepository.js](../src/features/logs/adapters/persistence/indexeddb/indexedDbSystemLogRepository.js) | Persistencia de logs en IndexedDB; elimina PINs legacy de los detalles al leerlos. |
+| [features/security/adapters/storage/localStorage/adminSessionRepository.js](../src/features/security/adapters/storage/localStorage/adminSessionRepository.js) | Persistencia local de sesión y bloqueo temporal por PIN. |
+| [features/logs/adapters/storage/localStorage/alertReadAtRepository.js](../src/features/logs/adapters/storage/localStorage/alertReadAtRepository.js) | Persistencia del instante de lectura de alertas. |
+| [features/security/adapters/security/webCryptoPinHasher.js](../src/features/security/adapters/security/webCryptoPinHasher.js) | Hash SHA-256 con Web Crypto; no usa algoritmos fallback débiles. |
+| [features/logs/application/ports/systemLogRepository.js](../src/features/logs/application/ports/systemLogRepository.js) | Contrato de persistencia de logs. |
+| [features/logs/application/ports/alertReadAtRepository.js](../src/features/logs/application/ports/alertReadAtRepository.js) | Contrato para registrar cuándo se leyeron las alertas. |
+| [features/security/application/ports/adminSessionRepository.js](../src/features/security/application/ports/adminSessionRepository.js) | Contrato de persistencia de sesión y bloqueo de PIN. |
+| [features/security/application/ports/pinHasher.js](../src/features/security/application/ports/pinHasher.js) | Contrato de hashing criptográfico del PIN. |
+| [features/security/application/ports/securityAuditPort.js](../src/features/security/application/ports/securityAuditPort.js) | Contrato de auditoría que evita depender directamente de Logs. |
 | [features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) | Implementa CRUD de productos, categorías y ramos en IndexedDB. |
 | [features/catalog/application/use-cases/catalogProducts.js](../src/features/catalog/application/use-cases/catalogProducts.js) | Casos de uso de consulta, alta, edición, eliminación y semillas de productos. |
 | [features/catalog/application/use-cases/catalogCategories.js](../src/features/catalog/application/use-cases/catalogCategories.js) | Casos de uso de categorías y reordenamiento. |
@@ -253,13 +298,49 @@
 | [features/reports/createReportsFeature.js](../src/features/reports/createReportsFeature.js) | Ensambla los casos de uso con el repositorio de consultas inyectado. |
 | [features/reports/index.js](../src/features/reports/index.js) | API pública de componentes, cálculos, rangos y ensamblaje de Reportes. |
 
-#### `TasaBcv/` — Histórico de tasas BCV
+#### `exchange-rates/` — Histórico de tasas BCV
 
 | Archivo | Función |
 |---------|---------|
-| [features/TasaBcv/components/TasaBcv.jsx](../src/features/TasaBcv/components/TasaBcv.jsx) | UI para registrar/modificar/eliminar tasas manualmente. |
-| [features/TasaBcv/hooks/useTasas.js](../src/features/TasaBcv/hooks/useTasas.js) | Hook personalizado: estado + acciones sobre tasas. |
-| [features/TasaBcv/services/tasaService.js](../src/features/TasaBcv/services/tasaService.js) | Fachada de compatibilidad que delega en los casos de uso de tasas. |
+| [features/exchange-rates/components/TasaBcv.jsx](../src/features/exchange-rates/components/TasaBcv.jsx) | UI para registrar/modificar/eliminar tasas manualmente. |
+| [features/exchange-rates/hooks/useTasas.js](../src/features/exchange-rates/hooks/useTasas.js) | Hook de estado y acciones; recibe los casos de uso por inyección. |
+| [features/exchange-rates/createExchangeRatesFeature.js](../src/features/exchange-rates/createExchangeRatesFeature.js) | Ensambla los casos de uso con los repositorios recibidos. |
+| [features/exchange-rates/index.js](../src/features/exchange-rates/index.js) | API pública del slice. |
+| [features/TasaBcv/services/tasaService.js](../src/features/TasaBcv/services/tasaService.js) | Fachada de compatibilidad legacy, fuera del slice. |
+
+#### `logs/` — Eventos y alertas del sistema
+
+| Archivo / carpeta | Función |
+|-------------------|---------|
+| [features/logs/domain/](../src/features/logs/domain) | Tipos, validación, filtros, saneamiento y conteo de alertas no leídas. |
+| [features/logs/application/use-cases/](../src/features/logs/application/use-cases) | Registro, consulta, limpieza y lectura de logs/alertas. |
+| [features/logs/application/ports/](../src/features/logs/application/ports) | Contratos de persistencia del historial y fecha de lectura. |
+| [features/logs/adapters/](../src/features/logs/adapters) | Persistencia IndexedDB y localStorage. |
+| [features/logs/components/LogsViewerModal.jsx](../src/features/logs/components/LogsViewerModal.jsx) | Visor fullscreen; recibe casos de uso por inyección. |
+| [features/logs/createLogsFeature.js](../src/features/logs/createLogsFeature.js) | Ensambla los casos de uso con los repositorios. |
+| [features/logs/index.js](../src/features/logs/index.js) | API pública del slice. |
+
+#### `security/` — PIN y sesión administrativa
+
+| Archivo / carpeta | Función |
+|-------------------|---------|
+| [features/security/domain/](../src/features/security/domain) | Reglas de sesión, duración, expiración y bloqueo por intentos. |
+| [features/security/application/use-cases/](../src/features/security/application/use-cases) | Sesión, hashing, verificación y auditoría de intentos fallidos. |
+| [features/security/application/ports/](../src/features/security/application/ports) | Contratos de sesión, hashing y auditoría inyectada. |
+| [features/security/adapters/](../src/features/security/adapters) | Persistencia local y hash con Web Crypto SHA-256. |
+| [features/security/components/PinPrompt.jsx](../src/features/security/components/PinPrompt.jsx) | Teclado y flujo de autenticación; recibe los casos de uso por inyección. |
+| [features/security/createSecurityFeature.js](../src/features/security/createSecurityFeature.js) | Ensambla el slice con repositorio, hasher y puerto de auditoría. |
+| [features/security/index.js](../src/features/security/index.js) | API pública del slice. |
+
+#### `settings/` — Preferencias de la aplicación
+
+| Archivo / carpeta | Función |
+|-------------------|---------|
+| [features/settings/application/](../src/features/settings/application) | Casos de uso y puerto para leer/guardar preferencias. |
+| [features/settings/adapters/storage/localStorage/settingsRepository.js](../src/features/settings/adapters/storage/localStorage/settingsRepository.js) | Adaptador del slice sobre el almacenamiento compartido de ajustes. |
+| [features/settings/hooks/useApplicationSettings.js](../src/features/settings/hooks/useApplicationSettings.js) | Hook de estado que recibe los casos de uso por inyección. |
+| [features/settings/createSettingsFeature.js](../src/features/settings/createSettingsFeature.js) | Ensambla los casos de uso con el repositorio. |
+| [features/settings/index.js](../src/features/settings/index.js) | API pública del slice. `SettingsModal` sigue siendo el compositor administrativo de la aplicación. |
 
 ---
 
@@ -272,8 +353,8 @@
 | `ramos` | Ramos comerciales. | [RamosComerciales.jsx](../src/features/catalog/components/RamosComerciales.jsx), [indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) |
 | `sales` | Ventas realizadas (cabecera + items); Reportes solo consulta. | [confirmSale.js](../src/features/checkout/application/use-cases/confirmSale.js), [indexedDbSalesRepository.js](../src/features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository.js), [indexedDbSalesReportsRepository.js](../src/features/reports/adapters/persistence/indexeddb/indexedDbSalesReportsRepository.js) |
 | `stock_movements` | Historial de movimientos de stock (`entrada`, `merma`, `ajuste`, `venta`). | [Inventory.jsx](../src/features/inventory/components/Inventory.jsx), [App.jsx](../src/App.jsx) (al cobrar) |
-| `historico_tasas` | Historial de tasas BCV registradas. | [manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js) |
-| `logs` | Eventos del sistema (INFO/WARNING/ERROR/FATAL/ALERT). | [manageSystemLogs.js](../src/application/use-cases/manageSystemLogs.js), [indexedDbSystemLogRepository.js](../src/adapters/persistence/indexeddb/indexedDbSystemLogRepository.js) |
+| `historico_tasas` | Historial de tasas BCV registradas. | [manageExchangeRates.js](../src/features/exchange-rates/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/features/exchange-rates/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js) |
+| `logs` | Eventos del sistema (INFO/WARNING/ERROR/FATAL/ALERT). | [manageSystemLogs.js](../src/features/logs/application/use-cases/manageSystemLogs.js), [indexedDbSystemLogRepository.js](../src/features/logs/adapters/persistence/indexeddb/indexedDbSystemLogRepository.js) |
 
 ---
 
@@ -283,7 +364,7 @@
 |-------|-----------|
 | `fruteria-cart` | Items del carrito activo. |
 | `fruteria-tasa` | Tasa USD→Bs activa (def. `36.50`), gestionada por el adaptador de tasa activa. |
-| `fruteria-settings` | `companyName`, colores, `ramoId`, `pin` (hash), tiempos de sesión, `valuationMethod`, `mostrarDashboardAlInicio`; gestionada por el adaptador de configuración. |
+| `fruteria-settings` | `companyName`, colores, `ramoId`, `pin` (hash), tiempos de sesión, `valuationMethod`, `mostrarDashboardAlInicio`; documento compartido actualizado por merge. |
 | `fruteria-alert-read-at` | Timestamp ISO de última lectura de alertas. |
 | `fruteria-auth-session` | Sesión administrativa y fecha de expiración; transitoria y excluida del backup. |
 | `fruteria-pin-blocked-until` | Fecha de desbloqueo tras tres intentos errados; transitoria y excluida del backup. |
@@ -299,13 +380,13 @@
 | Modificar flujo de cobro | [PaymentModal.jsx](../src/features/checkout/components/PaymentModal.jsx), [App.jsx](../src/App.jsx) (coordinación de pago) |
 | Cambiar formato de moneda | [format.js](../src/utils/format.js) |
 | Agregar/quitar campo de producto | [Products.jsx](../src/features/catalog/components/Products.jsx), [catalogProducts.js](../src/features/catalog/application/use-cases/catalogProducts.js), [defaultProducts.js](../src/features/catalog/data/defaultProducts.js); si cambia keyPath o índices, [database.js](../src/shared/infrastructure/indexeddb/database.js) |
-| Cambiar tasa activa o histórico | [manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js), [activeExchangeRateRepository.js](../src/adapters/storage/localStorage/activeExchangeRateRepository.js) |
+| Cambiar tasa activa o histórico | [TasaBcv.jsx](../src/features/exchange-rates/components/TasaBcv.jsx), [manageExchangeRates.js](../src/features/exchange-rates/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/features/exchange-rates/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js), [activeExchangeRateRepository.js](../src/features/exchange-rates/adapters/storage/localStorage/activeExchangeRateRepository.js) |
 | Personalizar ticket impresa | [TicketPreview.jsx](../src/features/checkout/components/TicketPreview.jsx) |
-| Gestión de PIN / 3 intentos | [PinPrompt.jsx](../src/components/PinPrompt.jsx), [verifyAdminPin.js](../src/application/use-cases/verifyAdminPin.js), [adminSession.js](../src/domain/security/adminSession.js), [webCryptoPinHasher.js](../src/adapters/security/webCryptoPinHasher.js) |
+| Gestión de PIN / 3 intentos | [PinPrompt.jsx](../src/features/security/components/PinPrompt.jsx), [verifyAdminPin.js](../src/features/security/application/use-cases/verifyAdminPin.js), [adminSession.js](../src/features/security/domain/adminSession.js), [webCryptoPinHasher.js](../src/features/security/adapters/security/webCryptoPinHasher.js) |
 | Inventario (stock, movimientos, descuento por venta) | [Inventory.jsx](../src/features/inventory/components/Inventory.jsx), [registerInventoryMovement.js](../src/features/inventory/application/use-cases/registerInventoryMovement.js), [indexedDbInventoryRepository.js](../src/features/inventory/adapters/persistence/indexeddb/indexedDbInventoryRepository.js), [App.jsx](../src/App.jsx) (caso de uso `confirmSale`) |
 | Método de valoración de inventario (configurable) | [SettingsModal.jsx](../src/components/SettingsModal.jsx), [inventoryMovement.js](../src/features/inventory/domain/inventoryMovement.js), [getInventoryValuationMethod.js](../src/features/inventory/application/use-cases/getInventoryValuationMethod.js) |
-| Cambiar o agregar tipo de log | [systemLog.js](../src/domain/security/systemLog.js), [manageSystemLogs.js](../src/application/use-cases/manageSystemLogs.js), [LogsViewerModal.jsx](../src/components/LogsViewerModal.jsx) |
-| Backup / restaurar datos | [BackupModal.jsx](../src/components/BackupModal.jsx), [backupService.js](../src/utils/backupService.js) |
+| Cambiar o agregar tipo de log | [systemLog.js](../src/features/logs/domain/systemLog.js), [manageSystemLogs.js](../src/features/logs/application/use-cases/manageSystemLogs.js), [LogsViewerModal.jsx](../src/features/logs/components/LogsViewerModal.jsx) |
+| Backup / restaurar datos | [BackupModal.jsx](../src/features/backup/components/BackupModal.jsx), [backupService.js](../src/features/backup/application/use-cases/backupService.js), [backupSchema.js](../src/features/backup/domain/backupSchema.js) |
 | Reportes / PDFs | [SalesReportModal.jsx](../src/features/reports/components/SalesReportModal.jsx), [BestSellingProductsModal.jsx](../src/features/reports/components/BestSellingProductsModal.jsx), [DailyTicketsModal.jsx](../src/features/reports/components/DailyTicketsModal.jsx), [pdfExport.js](../src/utils/pdfExport.js) |
 | Dashboard del día (KPIs, top, valor inventario) | [DashboardModal.jsx](../src/components/DashboardModal.jsx), [dashboard.js](../src/utils/dashboard.js), [dateRange.js](../src/features/reports/domain/dateRange.js) |
 | Consultas y cálculos de reportes de ventas | [getSalesReports.js](../src/features/reports/application/use-cases/getSalesReports.js), [salesReports.js](../src/features/reports/domain/salesReports.js), [indexedDbSalesReportsRepository.js](../src/features/reports/adapters/persistence/indexeddb/indexedDbSalesReportsRepository.js) |

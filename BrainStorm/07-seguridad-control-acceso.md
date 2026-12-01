@@ -27,11 +27,11 @@ Controlar el acceso a funciones administrativas mediante PIN, proteger contra ac
 ### ~~PIN Hasheado~~
 - SHA-256 (64 caracteres hex), nunca texto plano
 - Compatibilidad hacia atrás con PINs legacy en texto plano
-- `src/utils/hash.js` usa Web Crypto API con fallback
+- `src/utils/hash.js` es una fachada hacia Web Crypto; no usa fallback débil
 
 ### ~~Contador de 3 Intentos Fallidos~~
 - PinPrompt cuenta intentos fallidos
-- Al llegar a 3 → registra log tipo `ALERT` con: timestamp, userAgent, pin ingresado
+- Al llegar a 3 → Security envía la auditoría mediante un puerto inyectado; no guarda el PIN ingresado
 - El badge rojo del header muestra alertas no leídas
 
 ### ~~Badge de Alerta en Header~~
@@ -101,7 +101,7 @@ if (failedAttempts >= 3) {
 
 ## Archivos Relacionados
 
-- `src/components/PinPrompt.jsx` + `PinPrompt.css`
+- `src/features/security/components/PinPrompt.jsx` + `PinPrompt.css`
 - `src/components/Header.jsx`
 - `src/components/SettingsModal.jsx`
 - `src/utils/hash.js`

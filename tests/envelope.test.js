@@ -7,7 +7,7 @@ import {
   buildEnvelope,
   validateBackup,
   validateBackupSources,
-} from '../src/backup/envelope'
+} from '../src/features/backup/domain/envelope'
 
 const sampleData = {
   indexedDB: {

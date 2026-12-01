@@ -2,15 +2,21 @@ import { createIndexedDbSalesRepository } from '../features/checkout/adapters/pe
 import { createCheckoutFeature } from '../features/checkout/createCheckoutFeature'
 import { createIndexedDbSalesReportsRepository } from '../features/reports/adapters/persistence/indexeddb/indexedDbSalesReportsRepository'
 import { createReportsFeature } from '../features/reports/createReportsFeature'
+import { createIndexedDbExchangeRateRepository } from '../features/exchange-rates/adapters/persistence/indexeddb/indexedDbExchangeRateRepository'
+import { createLocalStorageActiveExchangeRateRepository } from '../features/exchange-rates/adapters/storage/localStorage/activeExchangeRateRepository'
+import { createExchangeRatesFeature } from '../features/exchange-rates/createExchangeRatesFeature'
 import { createInventoryFeature } from '../features/inventory/createInventoryFeature'
 import { createIndexedDbCatalogRepository } from '../features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository'
-import { createIndexedDbExchangeRateRepository } from '../adapters/persistence/indexeddb/indexedDbExchangeRateRepository'
-import { createIndexedDbSystemLogRepository } from '../adapters/persistence/indexeddb/indexedDbSystemLogRepository'
-import { createLocalStorageActiveExchangeRateRepository } from '../adapters/storage/localStorage/activeExchangeRateRepository'
-import { createLocalStorageAdminSessionRepository } from '../adapters/storage/localStorage/adminSessionRepository'
-import { createLocalStorageAlertReadAtRepository } from '../adapters/storage/localStorage/alertReadAtRepository'
-import { createLocalStorageSettingsRepository } from '../adapters/storage/localStorage/settingsRepository'
-import { createWebCryptoPinHasher } from '../adapters/security/webCryptoPinHasher'
+import { createIndexedDbSystemLogRepository } from '../features/logs/adapters/persistence/indexeddb/indexedDbSystemLogRepository'
+import { createLocalStorageAlertReadAtRepository } from '../features/logs/adapters/storage/localStorage/alertReadAtRepository'
+import { createLogsFeature } from '../features/logs/createLogsFeature'
+import { createSecurityFeature } from '../features/security/createSecurityFeature'
+import { createLocalStorageAdminSessionRepository } from '../features/security/adapters/storage/localStorage/adminSessionRepository'
+import { createLocalStorageSettingsRepository } from '../features/settings/adapters/storage/localStorage/settingsRepository'
+import { createWebCryptoPinHasher } from '../features/security/adapters/security/webCryptoPinHasher'
+import { createSettingsFeature } from '../features/settings/createSettingsFeature'
+import { createBackupFeature } from '../features/backup/createBackupFeature'
+import { createIndexedDbBackupRepository } from '../features/backup/adapters/persistence/indexeddb/indexedDbBackupRepository'
 import {
   createGetCatalogProducts,
   createSaveCatalogProduct,
@@ -30,34 +36,8 @@ import {
   createSeedCatalogRamos,
   createDeleteCatalogRamo,
 } from '../features/catalog/application/use-cases/catalogRamos'
-import {
-  createAddExchangeRate,
-  createDeleteExchangeRate,
-  createGetActiveExchangeRate,
-  createGetExchangeRates,
-  createGetLatestExchangeRate,
-  createSetActiveExchangeRate,
-  createUpdateExchangeRate,
-} from '../application/use-cases/manageExchangeRates'
-import { createGetSettings, createSaveSettings } from '../application/use-cases/manageSettings'
-import {
-  createAddSystemLog,
-  createClearSystemLogs,
-  createGetSystemLogs,
-  createGetUnreadAlertCount,
-  createMarkAlertsRead,
-} from '../application/use-cases/manageSystemLogs'
-import {
-  createBlockPinAttempts,
-  createEndAdminSession,
-  createGetAdminSession,
-  createGetPinBlockUntil,
-  createGetRemainingAdminSessionTime,
-  createStartAdminSession,
-  PIN_CONFIG,
-} from '../application/use-cases/manageAdminSession'
-import { createHashAdminPin, createVerifyAdminPin } from '../application/use-cases/verifyAdminPin'
-import { SYSTEM_LOG_TYPES } from '../domain/security/systemLog'
+import { SYSTEM_LOG_TYPES, sanitizeSystemLogEntry } from '../features/logs/domain/systemLog'
+import { PIN_CONFIG } from '../features/security/domain/adminSession'
 
 const salesRepository = createIndexedDbSalesRepository()
 const reportsRepository = createIndexedDbSalesReportsRepository()
@@ -70,6 +50,33 @@ const systemLogRepository = createIndexedDbSystemLogRepository()
 const alertReadAtRepository = createLocalStorageAlertReadAtRepository()
 const adminSessionRepository = createLocalStorageAdminSessionRepository()
 const pinHasher = createWebCryptoPinHasher()
+export const exchangeRatesUseCases = createExchangeRatesFeature({
+  exchangeRateRepository,
+  activeExchangeRateRepository,
+})
+export const logsUseCases = createLogsFeature({
+  systemLogRepository,
+  alertReadAtRepository,
+})
+const securityAuditPort = {
+  recordFailedPinAttempts: (details) => logsUseCases.addSystemLog(
+    SYSTEM_LOG_TYPES.ALERT,
+    'Acceso no autorizado - 3 intentos fallidos de PIN',
+    details,
+  ),
+}
+export const securityUseCases = createSecurityFeature({
+  adminSessionRepository,
+  pinHasher,
+  securityAuditPort,
+})
+export const backupUseCases = createBackupFeature({
+  backupRepository: createIndexedDbBackupRepository({ sanitizeSystemLogEntry }),
+  securityPort: { hashAdminPin: securityUseCases.hashAdminPin },
+  auditPort: {
+    addLog: (type, message, details) => logsUseCases.addSystemLog(type, message, details),
+  },
+})
 
 export const checkoutUseCases = createCheckoutFeature({ salesRepository })
 export const { confirmSale } = checkoutUseCases
@@ -115,33 +122,35 @@ export const {
   seedCatalogRamos,
   deleteCatalogRamo,
 } = catalogUseCases
-export const getExchangeRates = createGetExchangeRates({ exchangeRateRepository })
-export const addExchangeRate = createAddExchangeRate({ exchangeRateRepository })
-export const updateExchangeRate = createUpdateExchangeRate({ exchangeRateRepository })
-export const deleteExchangeRate = createDeleteExchangeRate({ exchangeRateRepository })
-export const getLatestExchangeRate = createGetLatestExchangeRate({ exchangeRateRepository })
-export const getActiveExchangeRate = createGetActiveExchangeRate({ activeExchangeRateRepository })
-export const setActiveExchangeRate = createSetActiveExchangeRate({ activeExchangeRateRepository })
-export const getApplicationSettings = createGetSettings({ settingsRepository })
-export const saveApplicationSettings = createSaveSettings({ settingsRepository })
-export const addSystemLog = createAddSystemLog({ systemLogRepository })
-export const getSystemLogs = createGetSystemLogs({ systemLogRepository })
-export const clearSystemLogs = createClearSystemLogs({ systemLogRepository })
-export const getUnreadAlertCount = createGetUnreadAlertCount({
-  systemLogRepository,
-  alertReadAtRepository,
-})
-export const getAlertReadAt = alertReadAtRepository.get
-export const markAlertsRead = createMarkAlertsRead({ alertReadAtRepository })
-export const startAdminSession = createStartAdminSession({ adminSessionRepository })
-export const getAdminSession = createGetAdminSession({ adminSessionRepository })
-export const isAdminSessionActive = () => getAdminSession() !== null
-export const endAdminSession = createEndAdminSession({ adminSessionRepository })
-export const getPinBlockUntil = createGetPinBlockUntil({ adminSessionRepository })
-export const blockPinAttempts = createBlockPinAttempts({ adminSessionRepository })
-export const getRemainingAdminSessionTime = createGetRemainingAdminSessionTime({
+export const {
+  getExchangeRates,
+  addExchangeRate,
+  updateExchangeRate,
+  deleteExchangeRate,
+  getLatestExchangeRate,
+  getActiveExchangeRate,
+  setActiveExchangeRate,
+} = exchangeRatesUseCases
+export const settingsUseCases = createSettingsFeature({ settingsRepository })
+export const getApplicationSettings = settingsUseCases.getSettings
+export const saveApplicationSettings = settingsUseCases.saveSettings
+export const {
+  addSystemLog,
+  getSystemLogs,
+  clearSystemLogs,
+  getUnreadAlertCount,
+  getAlertReadAt,
+  markAlertsRead,
+} = logsUseCases
+export const {
+  startAdminSession,
   getAdminSession,
-})
-export const hashAdminPin = createHashAdminPin({ pinHasher })
-export const verifyAdminPin = createVerifyAdminPin({ pinHasher })
+  isAdminSessionActive,
+  endAdminSession,
+  getPinBlockUntil,
+  blockPinAttempts,
+  getRemainingAdminSessionTime,
+  hashAdminPin,
+  verifyAdminPin,
+} = securityUseCases
 export { PIN_CONFIG, SYSTEM_LOG_TYPES }
