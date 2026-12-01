@@ -23,7 +23,7 @@
 - **Validación de esta integración:** pruebas enfocadas de Catálogo: 10/10 aprobadas; `npm run build` aprobado.
 - **Hito de reorganización del catálogo:** commit `6f5df02` (`refactor: organizar slice de catálogo e IndexedDB compartido`).
 - **Punto de partida de esta migración:** commit `629a2c9` (`refactor: agregar migraciones IndexedDB explícitas`).
-- **Último commit del repositorio:** `f9802aa` (`refactor: organizar slice checkout`). El último hito específico de Catálogo sigue siendo `4494b66`.
+- **Último commit del repositorio:** `50ba424` (`refactor: crear slice reports`). El último hito específico de Catálogo sigue siendo `4494b66`.
 - **Para retomar en un chat nuevo:** «Sigamos con la feature `catalog` de Frutería; revisa la sección “Continuidad: feature catalog” en docs/ARQUITECTURA.md para el estado actual».
 
 ---
