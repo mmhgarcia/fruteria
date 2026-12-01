@@ -1,13 +1,10 @@
-import { useState, useEffect } from 'react'
-import { getCatalogRamos } from '../../../app/compositionRoot'
-
 /**
  * Componente reutilizable para seleccionar un Ramo Comercial.
  *
  * Props:
  *  - value: id del ramo seleccionado (controlado)
  *  - onChange(id): callback al cambiar selección
- *  - ramos (opcional): array de ramos precargado (si no se provee, lo carga solo)
+ *  - ramos: ramos precargados por el consumidor
  *  - label (opcional): texto a mostrar como label
  *  - className (opcional): clase adicional para el <select>
  *  - placeholder (opcional): texto del placeholder (default: "-- Seleccionar Ramo --")
@@ -16,28 +13,12 @@ import { getCatalogRamos } from '../../../app/compositionRoot'
 export default function RamoSelector({
   value,
   onChange,
-  ramos: ramosProp,
+  ramos = [],
   label,
   className = '',
   placeholder = '-- Seleccionar Ramo --',
   showInactive = false,
 }) {
-  const [ramosLocal, setRamosLocal] = useState([])
-
-  useEffect(() => {
-    if (ramosProp) {
-      setRamosLocal(ramosProp)
-    } else {
-      getCatalogRamos()
-        .then((list) =>
-          setRamosLocal(
-            list.sort((a, b) => a.name.localeCompare(b.name))
-          )
-        )
-        .catch(console.error)
-    }
-  }, [ramosProp])
-
   const handleChange = (e) => {
     onChange(e.target.value)
   }
@@ -49,7 +30,7 @@ export default function RamoSelector({
       onChange={handleChange}
     >
       <option value="">{placeholder}</option>
-      {ramosLocal.map((r) => (
+      {[...ramos].sort((a, b) => a.name.localeCompare(b.name)).map((r) => (
         <option
           key={r.id}
           value={r.id}

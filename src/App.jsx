@@ -21,10 +21,12 @@ import DashboardModal from './components/DashboardModal'
 import LogsViewerModal from './components/LogsViewerModal'
 import Categories from './features/catalog/components/Categories'
 import Products from './features/catalog/components/Products'
+import RamosComerciales from './features/catalog/components/RamosComerciales'
 import Inventory from './components/Inventory'
 import StockAlertModal from './components/StockAlertModal'
 import {
   addSystemLog,
+  catalogUseCases,
   confirmSale,
   endAdminSession,
   getAlertReadAt,
@@ -43,7 +45,7 @@ import {
 } from './app/compositionRoot'
 import { calcularTotales } from './utils/calcTotals'
 import { calculateStockAlerts } from './domain/inventory/stockPolicy'
-import { getRamoPorId } from './data/ramos'
+import { getRamoPorId } from './features/catalog/data/catalogRamos'
 import { runAutoBackupIfDue } from './utils/backupService'
 import './App.css'
 
@@ -89,6 +91,7 @@ function App() {
   const [showLogs, setShowLogs] = useState(false)
   const [showCategories, setShowCategories] = useState(false)
   const [showProducts, setShowProducts] = useState(false)
+  const [showRamos, setShowRamos] = useState(false)
   const [showInventory, setShowInventory] = useState(false)
   const [showDashboard, setShowDashboard] = useState(false)
   const [alertaStockVenta, setAlertaStockVenta] = useState(null)
@@ -208,6 +211,18 @@ function App() {
     setSettings((prev) => ({ ...prev, ramoId: ramo.id }))
     loadProducts(ramo.id)
     loadCategories(ramo.id)
+    refreshStockAlerts()
+  }
+
+  const handleRamoAsignado = async (ramoId, ramoName) => {
+    if (ramoId) {
+      await handleRamoSeleccionado({ id: ramoId, name: ramoName })
+      return
+    }
+
+    setSettings((prev) => ({ ...prev, ramoId: '' }))
+    await loadProducts('fruteria')
+    await loadCategories('fruteria')
     refreshStockAlerts()
   }
 
@@ -426,7 +441,10 @@ function App() {
         </div>
       )}
       {!settings.ramoId && (
-        <RamoSetup onSelect={handleRamoSeleccionado} />
+        <RamoSetup
+          catalogUseCases={catalogUseCases}
+          onSelect={handleRamoSeleccionado}
+        />
       )}
       <SideMenu
         isOpen={isMenuOpen}
@@ -455,6 +473,7 @@ function App() {
         onOpenLogs={() => setShowLogs(true)}
         onOpenCategories={() => setShowCategories(true)}
         onOpenProducts={() => setShowProducts(true)}
+        onOpenRamos={() => setShowRamos(true)}
         onOpenInventory={() => setShowInventory(true)}
       />
       <Header
@@ -555,12 +574,25 @@ function App() {
       {settingsOpen && (
         <SettingsModal
           settings={settings}
+          catalogUseCases={catalogUseCases}
           onSave={setSettings}
           onLockNow={handleLockNow}
           onClose={() => setSettingsOpen(false)}
           onOpenTasa={() => {
             setSettingsOpen(false)
             setShowTasa(true)
+          }}
+          onOpenRamos={() => {
+            setSettingsOpen(false)
+            setShowRamos(true)
+          }}
+          onOpenCategories={() => {
+            setSettingsOpen(false)
+            setShowCategories(true)
+          }}
+          onOpenProducts={() => {
+            setSettingsOpen(false)
+            setShowProducts(true)
           }}
           onRefreshBackup={() => {
             loadProducts()
@@ -630,6 +662,7 @@ function App() {
 
       {showCategories && (
         <Categories
+          catalogUseCases={catalogUseCases}
           ramoId={ramoActivo}
           onClose={() => {
             setShowCategories(false)
@@ -638,8 +671,22 @@ function App() {
         />
       )}
 
+      {showRamos && (
+        <RamosComerciales
+          catalogUseCases={catalogUseCases}
+          ramoEmpresaId={settings.ramoId}
+          onRamoAsignado={handleRamoAsignado}
+          onClose={() => {
+            setShowRamos(false)
+            loadProducts()
+            loadCategories()
+          }}
+        />
+      )}
+
       {showProducts && (
         <Products
+          catalogUseCases={catalogUseCases}
           ramoId={ramoActivo}
           tasa={tasa}
           onClose={() => {

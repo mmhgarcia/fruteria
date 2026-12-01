@@ -14,6 +14,7 @@ import {
 import {
   createGetCatalogRamos,
   createSaveCatalogRamo,
+  createSeedCatalogRamos,
   createDeleteCatalogRamo,
 } from '../src/features/catalog/application/use-cases/catalogRamos'
 
@@ -64,13 +65,26 @@ describe('catalog use cases', () => {
     expect(catalogRepository.seedProducts).toHaveBeenCalledWith([{ name: 'A' }])
   })
 
+  it('rejects invalid products before reaching the repository', async () => {
+    const catalogRepository = { addProduct: vi.fn() }
+    const saveProduct = createSaveCatalogProduct({ catalogRepository })
+
+    await expect(saveProduct({
+      product: { name: '   ', ramo: 'fruteria', um: 'kg', price: 2 },
+    })).rejects.toThrow('El nombre del producto es obligatorio')
+    await expect(saveProduct({
+      product: { name: 'Manzana', ramo: 'fruteria', um: 'kg', price: -1 },
+    })).rejects.toThrow('Precio inválido')
+    expect(catalogRepository.addProduct).not.toHaveBeenCalled()
+  })
+
   it('manages categories, duplicate ids and reorder', async () => {
     const catalogRepository = {
       getCategories: vi.fn()
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([{ id: 'bebidas', ramo: 'charcuteria' }]),
-      addCategory: vi.fn().mockResolvedValue('bebidas'),
+        .mockResolvedValueOnce([{ id: 'bebidas-nino', ramo: 'charcuteria' }]),
+      addCategory: vi.fn().mockResolvedValue('bebidas-nino'),
       updateCategory: vi.fn().mockResolvedValue('bebidas'),
       deleteCategory: vi.fn().mockResolvedValue(),
       reorderCategories: vi.fn().mockImplementation(async (categories) => categories),
@@ -81,11 +95,11 @@ describe('catalog use cases', () => {
 
     const saveCategory = createSaveCatalogCategory({ catalogRepository })
     await expect(saveCategory({
-      category: { id: ' Bebidas ', name: ' Bebidas ', ramo: 'charcuteria', order: 0 },
-    })).resolves.toBe('bebidas')
+      category: { id: ' Bebidas Niño ', name: ' Bebidas ', ramo: 'charcuteria', order: 0 },
+    })).resolves.toBe('bebidas-nino')
 
     await expect(saveCategory({
-      category: { id: 'bebidas', name: 'Bebidas', ramo: 'charcuteria', order: 0 },
+      category: { id: 'bebidas-nino', name: 'Bebidas', ramo: 'charcuteria', order: 0 },
     })).rejects.toThrow(/Ya existe/)
 
     const reorder = createReorderCatalogCategories({ catalogRepository })
@@ -96,11 +110,32 @@ describe('catalog use cases', () => {
       { id: 'a', ramo: 'fruteria', order: 1 },
       { id: 'b', ramo: 'fruteria', order: 2 },
     ])
+    await expect(reorder(null)).rejects.toThrow('Lista de categorías inválida')
+  })
+
+  it('prevents deleting categories that still have products', async () => {
+    const catalogRepository = {
+      getCategories: vi.fn().mockResolvedValue([
+        { id: 'frutas', ramo: 'fruteria' },
+      ]),
+      getProducts: vi.fn().mockResolvedValue([
+        { id: 1, group: 'frutas', ramo: 'fruteria' },
+      ]),
+      deleteCategory: vi.fn(),
+    }
+
+    await expect(
+      createDeleteCatalogCategory({ catalogRepository })('frutas')
+    ).rejects.toThrow('No se puede eliminar una categoría que tiene productos asociados.')
+    expect(catalogRepository.deleteCategory).not.toHaveBeenCalled()
   })
 
   it('manages ramos and normalizes identifiers', async () => {
     const catalogRepository = {
       getRamos: vi.fn().mockResolvedValue([]),
+      getProducts: vi.fn().mockResolvedValue([]),
+      getCategories: vi.fn().mockResolvedValue([]),
+      seedRamos: vi.fn().mockResolvedValue([]),
       addRamo: vi.fn().mockResolvedValue('carniceria'),
       updateRamo: vi.fn().mockResolvedValue('carniceria'),
       deleteRamo: vi.fn().mockResolvedValue(),
@@ -114,7 +149,34 @@ describe('catalog use cases', () => {
       id: 'carniceria-especial',
     }))
 
+    catalogRepository.getRamos.mockResolvedValueOnce([
+      { id: 'carniceria-especial', name: 'Carnicería Especial' },
+    ])
+    await expect(saveRamo({
+      ramo: { id: 'Carnicería Especial', name: 'Otro nombre', activo: true },
+    })).rejects.toThrow('Ya existe un ramo con ese identificador.')
+
+    await createSeedCatalogRamos({ catalogRepository })([
+      { id: 'panaderia', name: ' Panadería ', activo: true },
+    ])
+    expect(catalogRepository.seedRamos).toHaveBeenCalledWith([
+      expect.objectContaining({ id: 'panaderia', name: 'Panadería', activo: true }),
+    ])
+
     await createDeleteCatalogRamo({ catalogRepository })('carniceria')
     expect(catalogRepository.deleteRamo).toHaveBeenCalledWith('carniceria')
+  })
+
+  it('prevents deleting ramos that still have products or categories', async () => {
+    const catalogRepository = {
+      getProducts: vi.fn().mockResolvedValue([{ ramo: 'fruteria' }]),
+      getCategories: vi.fn().mockResolvedValue([]),
+      deleteRamo: vi.fn(),
+    }
+
+    await expect(
+      createDeleteCatalogRamo({ catalogRepository })('fruteria')
+    ).rejects.toThrow('No se puede eliminar un ramo con productos o categorías asociados.')
+    expect(catalogRepository.deleteRamo).not.toHaveBeenCalled()
   })
 })

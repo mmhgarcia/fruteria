@@ -1,13 +1,6 @@
 import { useEffect, useState } from 'react'
-import {
-  getCatalogProducts,
-  saveCatalogProduct,
-  deleteCatalogProduct,
-  seedCatalogProducts,
-  getCatalogCategories,
-} from '../../../app/compositionRoot'
-import { defaultProducts } from '../../../data/products'
-import { getRamoPorId } from '../../../data/ramos'
+import { defaultProducts } from '../data/defaultProducts'
+import { getRamoPorId } from '../data/catalogRamos'
 import { formatCurrency } from '../../../utils/format'
 import '../../../components/Products.css'
 
@@ -27,20 +20,20 @@ const ICONS = [
   '🍎', '🍊', '🍌', '🍇', '🍓', '🍍', '🍉', '🥭', '🍈', '🍋', '🥑', '🥬', '🍅', '🧅', '🥕', '🥒', '🥔', '🫑', '🧄', '🏷️', '📦'
 ]
 
-// Convierte un valor de formulario a número >= 0; '' / inválido → null.
-function numberOrNull(value) {
-  if (value == null || value === '') return null
-  const n = parseFloat(value)
-  return Number.isFinite(n) && n >= 0 ? n : null
-}
-
 // Formatea el stock disponible para mostrarlo (solo lectura) en la ficha.
 function formatStockDisp(stock, um) {
   if (stock == null) return ''
   return um === 'unidad' ? String(Math.round(stock)) : Number(stock).toFixed(1)
 }
 
-export default function Products({ onClose, ramoId, tasa }) {
+export default function Products({ onClose, ramoId, tasa, catalogUseCases }) {
+  const {
+    getCatalogProducts,
+    saveCatalogProduct,
+    deleteCatalogProduct,
+    seedCatalogProducts,
+    getCatalogCategories,
+  } = catalogUseCases
   const [products, setProducts] = useState([])
   const [categories, setCategories] = useState([])
   const emptyForm = () => ({ ...EMPTY_PRODUCT, ramo: ramoId || 'fruteria', priceBs: '' })
@@ -99,18 +92,7 @@ export default function Products({ onClose, ramoId, tasa }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!form.ramo) {
-      alert('Debe seleccionar un Ramo Comercial.')
-      return
-    }
-    const { priceBs, stockDisp, ...rest } = form
-    const product = {
-      ...rest,
-      price: parseFloat(form.price) || 0,
-      // Campos de stock como número >= 0; vacío o inválido → null (sin definir).
-      stockMin: numberOrNull(form.stockMin),
-      puntoPedido: numberOrNull(form.puntoPedido),
-    }
+    const { priceBs, stockDisp, ...product } = form
 
     try {
       if (editingId) {

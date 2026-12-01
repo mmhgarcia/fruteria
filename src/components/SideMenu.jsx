@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './SideMenu.css'
 
-export default function SideMenu({ isOpen, onClose, onOpen, currentFilter, onFilterChange, companyName, hasPin, sesionActiva, onLockNow, onOpenTasa, onOpenSalesReport, onOpenBestSelling, onOpenDailyTickets, onOpenInventoryValuation, onOpenDashboard, onOpenLogs, onOpenCategories, onOpenProducts, onOpenInventory }) {
+export default function SideMenu({ isOpen, onClose, onOpen, currentFilter, onFilterChange, companyName, hasPin, sesionActiva, onLockNow, onOpenTasa, onOpenSalesReport, onOpenBestSelling, onOpenDailyTickets, onOpenInventoryValuation, onOpenDashboard, onOpenLogs, onOpenCategories, onOpenProducts, onOpenRamos, onOpenInventory }) {
   const CONFIG_OPTION = { id: 'config', label: 'Configuración de Sistema', icon: '⚙️' }
 
   const [reportsOpen, setReportsOpen] = useState(false)
@@ -146,6 +146,14 @@ export default function SideMenu({ isOpen, onClose, onOpen, currentFilter, onFil
               >
                 <span className="side-menu-icon">📦</span>
                 <span className="side-menu-label">Catálogo de Productos</span>
+              </button>
+
+              <button
+                className={`side-menu-option ${currentFilter === 'ramos' ? 'active' : ''}`}
+                onClick={() => { onClose(); onOpenRamos(); }}
+              >
+                <span className="side-menu-icon">🏪</span>
+                <span className="side-menu-label">Ramos Comerciales</span>
               </button>
 
               <hr className="side-menu-separator" />

@@ -31,6 +31,7 @@ import {
 import {
   createGetCatalogRamos,
   createSaveCatalogRamo,
+  createSeedCatalogRamos,
   createDeleteCatalogRamo,
 } from '../features/catalog/application/use-cases/catalogRamos'
 import {
@@ -111,18 +112,37 @@ export const getInventoryValuation = createGetInventoryValuation({
   inventoryRepository,
   settingsRepository: inventorySettingsRepository,
 })
-export const getCatalogProducts = createGetCatalogProducts({ catalogRepository })
-export const saveCatalogProduct = createSaveCatalogProduct({ catalogRepository })
-export const deleteCatalogProduct = createDeleteCatalogProduct({ catalogRepository })
-export const seedCatalogProducts = createSeedCatalogProducts({ catalogRepository })
-export const getCatalogCategories = createGetCatalogCategories({ catalogRepository })
-export const saveCatalogCategory = createSaveCatalogCategory({ catalogRepository })
-export const deleteCatalogCategory = createDeleteCatalogCategory({ catalogRepository })
-export const reorderCatalogCategories = createReorderCatalogCategories({ catalogRepository })
-export const seedCatalogCategories = createSeedCatalogCategories({ catalogRepository })
-export const getCatalogRamos = createGetCatalogRamos({ catalogRepository })
-export const saveCatalogRamo = createSaveCatalogRamo({ catalogRepository })
-export const deleteCatalogRamo = createDeleteCatalogRamo({ catalogRepository })
+export const catalogUseCases = Object.freeze({
+  getCatalogProducts: createGetCatalogProducts({ catalogRepository }),
+  saveCatalogProduct: createSaveCatalogProduct({ catalogRepository }),
+  deleteCatalogProduct: createDeleteCatalogProduct({ catalogRepository }),
+  seedCatalogProducts: createSeedCatalogProducts({ catalogRepository }),
+  getCatalogCategories: createGetCatalogCategories({ catalogRepository }),
+  saveCatalogCategory: createSaveCatalogCategory({ catalogRepository }),
+  deleteCatalogCategory: createDeleteCatalogCategory({ catalogRepository }),
+  reorderCatalogCategories: createReorderCatalogCategories({ catalogRepository }),
+  seedCatalogCategories: createSeedCatalogCategories({ catalogRepository }),
+  getCatalogRamos: createGetCatalogRamos({ catalogRepository }),
+  saveCatalogRamo: createSaveCatalogRamo({ catalogRepository }),
+  seedCatalogRamos: createSeedCatalogRamos({ catalogRepository }),
+  deleteCatalogRamo: createDeleteCatalogRamo({ catalogRepository }),
+})
+
+export const {
+  getCatalogProducts,
+  saveCatalogProduct,
+  deleteCatalogProduct,
+  seedCatalogProducts,
+  getCatalogCategories,
+  saveCatalogCategory,
+  deleteCatalogCategory,
+  reorderCatalogCategories,
+  seedCatalogCategories,
+  getCatalogRamos,
+  saveCatalogRamo,
+  seedCatalogRamos,
+  deleteCatalogRamo,
+} = catalogUseCases
 export const getExchangeRates = createGetExchangeRates({ exchangeRateRepository })
 export const addExchangeRate = createAddExchangeRate({ exchangeRateRepository })
 export const updateExchangeRate = createUpdateExchangeRate({ exchangeRateRepository })

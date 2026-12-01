@@ -1,27 +1,16 @@
+import { normalizeCatalogRamo } from '../../domain/catalogRamo'
+
+/** @param {{ catalogRepository: import('../ports/catalogRepository').CatalogRepository }} dependencies */
 export function createGetCatalogRamos({ catalogRepository }) {
   return async function getCatalogRamos() {
     return catalogRepository.getRamos()
   }
 }
 
+/** @param {{ catalogRepository: import('../ports/catalogRepository').CatalogRepository }} dependencies */
 export function createSaveCatalogRamo({ catalogRepository }) {
   return async function saveCatalogRamo({ ramo, editingId = null }) {
-    if (!ramo?.name?.trim()) throw new Error('El nombre del ramo es obligatorio')
-
-    const id = String(ramo.id || '')
-      .trim()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/\s+/g, '-')
-    if (!id) throw new Error('El identificador es obligatorio')
-
-    const normalized = {
-      ...ramo,
-      id,
-      name: ramo.name.trim(),
-      activo: ramo.activo !== false,
-    }
+    const normalized = normalizeCatalogRamo(ramo)
 
     if (editingId != null) {
       await catalogRepository.updateRamo({ ...normalized, id: editingId })
@@ -29,7 +18,7 @@ export function createSaveCatalogRamo({ catalogRepository }) {
     }
 
     const ramos = await catalogRepository.getRamos()
-    if (ramos.some((item) => item.id === id)) {
+    if (ramos.some((item) => item.id === normalized.id)) {
       throw new Error('Ya existe un ramo con ese identificador.')
     }
     await catalogRepository.addRamo(normalized)
@@ -37,9 +26,30 @@ export function createSaveCatalogRamo({ catalogRepository }) {
   }
 }
 
+/** @param {{ catalogRepository: import('../ports/catalogRepository').CatalogRepository }} dependencies */
+export function createSeedCatalogRamos({ catalogRepository }) {
+  return async function seedCatalogRamos(defaultRamos) {
+    if (!Array.isArray(defaultRamos)) throw new Error('Lista de ramos inválida')
+    return catalogRepository.seedRamos(defaultRamos.map(normalizeCatalogRamo))
+  }
+}
+
+/** @param {{ catalogRepository: import('../ports/catalogRepository').CatalogRepository }} dependencies */
 export function createDeleteCatalogRamo({ catalogRepository }) {
   return async function deleteCatalogRamo(id) {
     if (!id) throw new Error('ID de ramo inválido')
+
+    const [products, categories] = await Promise.all([
+      catalogRepository.getProducts(),
+      catalogRepository.getCategories(),
+    ])
+    if (
+      products.some((product) => product.ramo === id) ||
+      categories.some((category) => category.ramo === id)
+    ) {
+      throw new Error('No se puede eliminar un ramo con productos o categorías asociados.')
+    }
+
     return catalogRepository.deleteRamo(id)
   }
 }

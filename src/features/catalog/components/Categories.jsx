@@ -1,12 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
-import {
-  getCatalogCategories,
-  saveCatalogCategory,
-  deleteCatalogCategory,
-  reorderCatalogCategories,
-  seedCatalogCategories,
-} from '../../../app/compositionRoot'
-import { getRamoPorId } from '../../../data/ramos'
+import { getRamoPorId } from '../data/catalogRamos'
 import '../../../components/Products.css'
 
 const EMPTY_CATEGORY = {
@@ -18,7 +11,14 @@ const EMPTY_CATEGORY = {
 
 const ICONS = ['🍎', '🍊', '🍌', '🍇', '🍓', '🍍', '🍉', '🥭', '🍈', '🍋', '🥑', '🥬', '🍅', '🧅', '🥕', '🥒', '🥔', '🫑', '🧄', '🏷️', '📦', '📂']
 
-export default function Categories({ onClose, ramoId }) {
+export default function Categories({ onClose, ramoId, catalogUseCases }) {
+  const {
+    getCatalogCategories,
+    saveCatalogCategory,
+    deleteCatalogCategory,
+    reorderCatalogCategories,
+    seedCatalogCategories,
+  } = catalogUseCases
   const [categories, setCategories] = useState([])
   const [form, setForm] = useState(EMPTY_CATEGORY)
   const [editingId, setEditingId] = useState(null)
@@ -72,13 +72,7 @@ export default function Categories({ onClose, ramoId }) {
 
     const category = {
       ...form,
-      id: form.id.trim().toLowerCase().replace(/\s+/g, '-'),
       ramo: ramoId,
-    }
-
-    if (!category.id) {
-      alert('El identificador es obligatorio.')
-      return
     }
 
     try {

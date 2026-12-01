@@ -1,9 +1,5 @@
 import { useEffect, useState } from 'react'
-import {
-  getCatalogRamos,
-  saveCatalogRamo,
-  deleteCatalogRamo,
-} from '../../../app/compositionRoot'
+import { CATALOGO_RAMOS } from '../data/catalogRamos'
 import '../../../components/Products.css'
 
 const EMPTY_RAMO = {
@@ -13,7 +9,18 @@ const EMPTY_RAMO = {
   asignarEmpresa: false,
 }
 
-export default function RamosComerciales({ onClose, onRamoAsignado }) {
+export default function RamosComerciales({
+  onClose,
+  onRamoAsignado,
+  ramoEmpresaId = '',
+  catalogUseCases,
+}) {
+  const {
+    getCatalogRamos,
+    saveCatalogRamo,
+    seedCatalogRamos,
+    deleteCatalogRamo,
+  } = catalogUseCases
   const [ramos, setRamos] = useState([])
   const [form, setForm] = useState(EMPTY_RAMO)
   const [editingId, setEditingId] = useState(null)
@@ -22,13 +29,14 @@ export default function RamosComerciales({ onClose, onRamoAsignado }) {
 
   useEffect(() => {
     loadRamos()
-  }, [])
+  }, [catalogUseCases])
 
   async function loadRamos() {
     try {
       setLoading(true)
+      await seedCatalogRamos(CATALOGO_RAMOS)
       const list = await getCatalogRamos()
-      setRamos(list.sort((a, b) => a.name.localeCompare(b.name)))
+      setRamos([...list].sort((a, b) => a.name.localeCompare(b.name)))
     } catch (error) {
       alert('Error al cargar ramos: ' + error.message)
     } finally {
@@ -46,31 +54,25 @@ export default function RamosComerciales({ onClose, onRamoAsignado }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    const ramo = {
-      ...form,
-      id: form.id.trim().toLowerCase().replace(/\s+/g, '-'),
-    }
-
-    if (!ramo.id) {
-      alert('El identificador es obligatorio.')
+    const ramo = { ...form }
+    if (form.asignarEmpresa && !ramo.activo) {
+      alert('No se puede asignar a la empresa un ramo inactivo.')
       return
     }
 
     try {
+      let savedRamoId
       if (editingId) {
-        await saveCatalogRamo({ ramo, editingId })
+        savedRamoId = await saveCatalogRamo({ ramo, editingId })
       } else {
-        await saveCatalogRamo({ ramo })
+        savedRamoId = await saveCatalogRamo({ ramo })
       }
 
-      // Si el check "Asignar a Empresa" está activo, actualiza el ramo asignado;
-      // si está desactivado, lo limpia.
-      if (onRamoAsignado) {
-        if (form.asignarEmpresa) {
-          onRamoAsignado(ramo.id, ramo.name)
-        } else {
-          onRamoAsignado('', '')
-        }
+      if (onRamoAsignado && (form.asignarEmpresa || editingId === ramoEmpresaId)) {
+        await onRamoAsignado(
+          form.asignarEmpresa ? savedRamoId : '',
+          form.asignarEmpresa ? ramo.name.trim() : ''
+        )
       }
 
       await loadRamos()
@@ -87,13 +89,17 @@ export default function RamosComerciales({ onClose, onRamoAsignado }) {
       name: ramo.name,
       id: ramo.id,
       activo: ramo.activo,
-      asignarEmpresa: false,
+      asignarEmpresa: ramo.id === ramoEmpresaId,
     })
     setEditingId(ramo.id)
     setShowForm(true)
   }
 
   const handleDelete = async (id) => {
+    if (id === ramoEmpresaId) {
+      alert('No se puede eliminar el ramo asignado a la empresa. Desasígnelo primero.')
+      return
+    }
     if (!confirm('¿Eliminar este ramo?')) return
     try {
       await deleteCatalogRamo(id)

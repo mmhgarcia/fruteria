@@ -15,6 +15,16 @@
 - **Reportes:** Exportación PDF con `jsPDF` + `jspdf-autotable`.
 - **Arquitectura en transición:** componentes React → casos de uso → puertos/adaptadores. Las funcionalidades aún no migradas conservan el acceso previo mediante `utils/` y `features/`.
 
+## 🔄 Continuidad: feature `catalog`
+
+- **Estado:** el slice contiene componentes, casos de uso, reglas de dominio, puerto de repositorio, adaptador IndexedDB y datos semilla. `App.jsx` inyecta los casos de uso; los componentes no dependen del composition root global.
+- **Flujos integrados:** productos, categorías y ramos usan los casos de uso del slice. Ramos Comerciales está disponible desde Configuración y el menú lateral; la selección inicial carga ramos activos desde IndexedDB y siembra los predeterminados si faltan. No se permite eliminar categorías con productos asociados ni ramos referenciados por productos/categorías o asignados a la empresa.
+- **Base compartida:** la conexión y las migraciones de IndexedDB permanecen en infraestructura compartida. `src/data/products.js` y `src/data/ramos.js` se conservan como reexportaciones de compatibilidad hacia los datos del slice.
+- **Validación de esta integración:** pruebas enfocadas de Catálogo: 10/10 aprobadas; `npm run build` aprobado.
+- **Hito de reorganización del catálogo:** commit `6f5df02` (`refactor: organizar slice de catálogo e IndexedDB compartido`).
+- **Punto de partida de esta migración:** commit `629a2c9` (`refactor: agregar migraciones IndexedDB explícitas`).
+- **Para retomar en un chat nuevo:** «Sigamos con la feature `catalog` de Frutería; revisa la sección “Continuidad: feature catalog” en docs/ARQUITECTURA.md para el estado actual».
+
 ---
 
 ## 📂 Índice de Archivos por Función
@@ -49,7 +59,7 @@
 
 | Componente | Función |
 |------------|---------|
-| [SideMenu.jsx](../src/components/SideMenu.jsx) | Menú lateral de navegación: Dashboard, productos, Inventory, Reportes del Sistema (acordeón), Tasa BCV, Configuración y Visor de Logs. |
+| [SideMenu.jsx](../src/components/SideMenu.jsx) | Menú lateral de navegación: Dashboard, categorías, productos, ramos comerciales, inventario, reportes, Tasa BCV, Configuración y Visor de Logs. |
 | [SettingsModal.jsx](../src/components/SettingsModal.jsx) | Configuración centralizada: empresa, PIN, tasa, ramos, categorías, productos, reportes, backup, logs, colores. |
 | [RamoSetup.jsx](../src/components/RamoSetup.jsx) | Wizard inicial para asignar el **ramo comercial** cuando la app arranca por primera vez. |
 | [RamoSelector.jsx](../src/features/catalog/components/RamoSelector.jsx) | Dropdown reutilizable de selección de ramo. |
@@ -106,6 +116,9 @@
 | [app/compositionRoot.js](../src/app/compositionRoot.js) | Conecta los casos de uso con sus adaptadores concretos. |
 | [shared/infrastructure/indexeddb/database.js](../src/shared/infrastructure/indexeddb/database.js) | Esquema compartido de stores y migraciones explícitas versionadas de `fruteria-db`. |
 | [backup/backupSchema.js](../src/backup/backupSchema.js) | Deriva las stores respaldables de la definición compartida de IndexedDB. |
+| [features/catalog/application/ports/catalogRepository.js](../src/features/catalog/application/ports/catalogRepository.js) | Puerto de persistencia del catálogo, definido dentro de la feature. |
+| [features/catalog/domain/](../src/features/catalog/domain) | Normalización de productos, categorías y ramos; ordenamiento puro de categorías. |
+| [features/catalog/data/](../src/features/catalog/data) | Datos semilla del catálogo y lookup de ramos. |
 | [domain/sales/](../src/domain/sales) | Totales y creación pura de la fotografía de venta. |
 | [domain/inventory/stockPolicy.js](../src/domain/inventory/stockPolicy.js) | Clasificación de stock y reglas puras asociadas. |
 | [domain/inventory/inventoryMovement.js](../src/domain/inventory/inventoryMovement.js) | Reglas de movimientos, stock resultante y valoración de costos. |
@@ -156,12 +169,12 @@
 
 ---
 
-### 📊 Datos estáticos (`src/data/`)
+### 📊 Datos estáticos y compatibilidad (`src/data/`)
 
 | Archivo | Función |
 |---------|---------|
-| [data/ramos.js](../src/data/ramos.js) | Catálogo semilla de ramos comerciales predefinidos (referencia, no editables por usuario). |
-| [data/products.js](../src/data/products.js) | Catálogo semilla de productos iniciales (se cargan solo si la DB está vacía). |
+| [data/ramos.js](../src/data/ramos.js) | Reexporta el catálogo semilla de ramos desde `features/catalog`. |
+| [data/products.js](../src/data/products.js) | Reexporta los productos semilla desde `features/catalog`. |
 
 ---
 
@@ -174,6 +187,17 @@
 ---
 
 ### 🧬 Features / Módulos (`src/features/`)
+
+#### `catalog/` — Productos, categorías y ramos
+
+| Archivo / carpeta | Función |
+|-------------------|---------|
+| [features/catalog/components/](../src/features/catalog/components) | UI de administración del catálogo; consume casos de uso inyectados. |
+| [features/catalog/application/use-cases/](../src/features/catalog/application/use-cases) | Casos de uso de productos, categorías y ramos. |
+| [features/catalog/application/ports/catalogRepository.js](../src/features/catalog/application/ports/catalogRepository.js) | Contrato del repositorio de catálogo. |
+| [features/catalog/domain/](../src/features/catalog/domain) | Reglas puras y normalización de entidades del catálogo. |
+| [features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) | Implementación IndexedDB del puerto del catálogo. |
+| [features/catalog/data/](../src/features/catalog/data) | Semillas y datos de referencia de ramos. |
 
 #### `TasaBcv/` — Histórico de tasas BCV
 
@@ -220,7 +244,7 @@
 | Cambiar UI del carrito | [Ticket.jsx](../src/components/Ticket.jsx), [CartModal.jsx](../src/components/CartModal.jsx) |
 | Modificar flujo de cobro | [PaymentModal.jsx](../src/components/PaymentModal.jsx), [App.jsx](../src/App.jsx) (handler de pago) |
 | Cambiar formato de moneda | [format.js](../src/utils/format.js) |
-| Agregar/quitar campo de producto | [Products.jsx](../src/features/catalog/components/Products.jsx), [catalogProducts.js](../src/features/catalog/application/use-cases/catalogProducts.js), [data/products.js](../src/data/products.js); si cambia keyPath o índices, [database.js](../src/shared/infrastructure/indexeddb/database.js) |
+| Agregar/quitar campo de producto | [Products.jsx](../src/features/catalog/components/Products.jsx), [catalogProducts.js](../src/features/catalog/application/use-cases/catalogProducts.js), [defaultProducts.js](../src/features/catalog/data/defaultProducts.js); si cambia keyPath o índices, [database.js](../src/shared/infrastructure/indexeddb/database.js) |
 | Cambiar tasa activa o histórico | [manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js), [activeExchangeRateRepository.js](../src/adapters/storage/localStorage/activeExchangeRateRepository.js) |
 | Personalizar ticket impresa | [TicketPreview.jsx](../src/components/TicketPreview.jsx) |
 | Gestión de PIN / 3 intentos | [PinPrompt.jsx](../src/components/PinPrompt.jsx), [verifyAdminPin.js](../src/application/use-cases/verifyAdminPin.js), [adminSession.js](../src/domain/security/adminSession.js), [webCryptoPinHasher.js](../src/adapters/security/webCryptoPinHasher.js) |

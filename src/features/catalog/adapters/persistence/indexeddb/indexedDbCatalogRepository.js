@@ -147,6 +147,26 @@ async function getRamos() {
   return getAll(await openDB(), 'ramos')
 }
 
+async function seedRamos(defaultRamos) {
+  const existing = await getRamos()
+  const existingIds = new Set(existing.map((ramo) => ramo.id))
+  const missing = defaultRamos
+    .filter((ramo) => !existingIds.has(ramo.id))
+    .map(({ id, name, icon, activo }) => ({ id, name, icon, activo }))
+
+  if (missing.length === 0) return existing
+
+  const db = await openDB()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('ramos', 'readwrite')
+    const store = tx.objectStore('ramos')
+    missing.forEach((ramo) => store.add(ramo))
+    tx.oncomplete = () => resolve([...existing, ...missing])
+    tx.onerror = () => reject(tx.error)
+    tx.onabort = () => reject(tx.error)
+  })
+}
+
 async function addRamo(ramo) {
   return addOrPut(await openDB(), 'ramos', ramo, 'add')
 }
@@ -178,6 +198,7 @@ export function createIndexedDbCatalogRepository() {
     reorderCategories,
     seedCategories,
     getRamos,
+    seedRamos,
     addRamo,
     updateRamo,
     deleteRamo,

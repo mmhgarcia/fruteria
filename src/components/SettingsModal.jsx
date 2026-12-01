@@ -1,6 +1,5 @@
-import { useState } from 'react'
-import { getRamoPorId } from '../data/ramos'
-// import RamoSelector from '../features/catalog/components/RamoSelector'
+import { useEffect, useState } from 'react'
+import { getRamoPorId } from '../features/catalog/data/catalogRamos'
 import {
   addSystemLog,
   getRemainingAdminSessionTime,
@@ -29,6 +28,10 @@ export default function SettingsModal({
   onClose,
   onRefreshBackup,
   onOpenTasa,
+  onOpenRamos,
+  onOpenCategories,
+  onOpenProducts,
+  catalogUseCases,
   onLockNow,
 }) {
   const [companyName, setCompanyName] = useState(settings.companyName || '')
@@ -38,9 +41,11 @@ export default function SettingsModal({
   const [bgColor, setBgColor] = useState(settings.bgColor || '#4a8c5e')
   const [textColor, setTextColor] = useState(settings.textColor || '#ffffff')
   const currentRamoId = settings.ramoId || ''
+  const [ramoNombre, setRamoNombre] = useState(
+    getRamoPorId(currentRamoId)?.name || ''
+  )
   const [pin, setPin] = useState('') // always start empty; hashed on save
   const hasPin = settings.pin ? true : false
-  const ramoNombre = currentRamoId ? (getRamoPorId(currentRamoId)?.name || '') : ''
   const [showBackup, setShowBackup] = useState(false)
   const [showColors, setShowColors] = useState(false)
   const [openSection, setOpenSection] = useState(null)
@@ -53,6 +58,35 @@ export default function SettingsModal({
     settings.valuationMethod || VALUATION_METHODS.WEIGHTED_AVG,
   )
   const previousValuationMethod = settings.valuationMethod || VALUATION_METHODS.WEIGHTED_AVG
+
+  useEffect(() => {
+    let active = true
+    if (!currentRamoId) {
+      setRamoNombre('')
+      return () => {
+        active = false
+      }
+    }
+
+    catalogUseCases.getCatalogRamos()
+      .then((ramos) => {
+        if (active) {
+          setRamoNombre(
+            ramos.find((ramo) => ramo.id === currentRamoId)?.name ||
+            getRamoPorId(currentRamoId)?.name ||
+            ''
+          )
+        }
+      })
+      .catch((error) => {
+        console.error('No se pudo consultar el ramo asignado:', error)
+        if (active) setRamoNombre(getRamoPorId(currentRamoId)?.name || '')
+      })
+
+    return () => {
+      active = false
+    }
+  }, [catalogUseCases, currentRamoId])
 
   const handleLockNow = () => {
     setSaveError('')
@@ -148,6 +182,46 @@ export default function SettingsModal({
                       <input type="text" value={ramoNombre || currentRamoId || 'No establecido.'} readOnly className="settings-field-readonly" />
                     </label>
                   </div>
+                </div>
+              )}
+            </section>
+
+            <section className="settings-accordion">
+              <button
+                type="button"
+                className="settings-accordion-trigger"
+                onClick={() => setOpenSection(openSection === 'catalogo' ? null : 'catalogo')}
+                aria-expanded={openSection === 'catalogo'}
+              >
+                <strong>CATÁLOGO</strong>
+                <span className={openSection === 'catalogo' ? 'open' : ''}>⌄</span>
+              </button>
+              {openSection === 'catalogo' && (
+                <div className="settings-accordion-content">
+                  <button type="button" className="settings-admin-btn" onClick={onOpenRamos}>
+                    <span className="settings-admin-btn-icon">🏪</span>
+                    <div className="settings-admin-btn-text">
+                      <strong>Ramos comerciales</strong>
+                      <span>Administrar los rubros disponibles para el negocio</span>
+                    </div>
+                    <span className="settings-admin-btn-arrow">›</span>
+                  </button>
+                  <button type="button" className="settings-admin-btn" onClick={onOpenCategories}>
+                    <span className="settings-admin-btn-icon">📂</span>
+                    <div className="settings-admin-btn-text">
+                      <strong>Categorías</strong>
+                      <span>Organizar categorías por ramo</span>
+                    </div>
+                    <span className="settings-admin-btn-arrow">›</span>
+                  </button>
+                  <button type="button" className="settings-admin-btn" onClick={onOpenProducts}>
+                    <span className="settings-admin-btn-icon">📦</span>
+                    <div className="settings-admin-btn-text">
+                      <strong>Productos</strong>
+                      <span>Administrar el catálogo y sus precios</span>
+                    </div>
+                    <span className="settings-admin-btn-arrow">›</span>
+                  </button>
                 </div>
               )}
             </section>
