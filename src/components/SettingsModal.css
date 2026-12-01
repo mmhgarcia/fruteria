@@ -720,3 +720,11 @@
   color: var(--text-light, #bbb);
   flex-shrink: 0;
 }
+
+.settings-save-error {
+  flex: 0 0 100%;
+  margin: 0;
+  color: var(--danger, #e63946);
+  font-size: 13px;
+  font-weight: 600;
+}

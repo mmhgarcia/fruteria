@@ -122,6 +122,17 @@
 | [adapters/persistence/indexeddb/indexedDbSalesRepository.js](../src/adapters/persistence/indexeddb/indexedDbSalesRepository.js) | Implementa la transacción atómica de venta y la consulta de ventas por rango en IndexedDB. |
 | [adapters/persistence/indexeddb/indexedDbInventoryRepository.js](../src/adapters/persistence/indexeddb/indexedDbInventoryRepository.js) | Consulta productos/historial y persiste entradas, ajustes, mermas y descuentos de stock en IndexedDB. |
 | [adapters/storage/localStorage/inventorySettingsRepository.js](../src/adapters/storage/localStorage/inventorySettingsRepository.js) | Lee la política de valoración desde la configuración local. |
+| [domain/tasa/exchangeRate.js](../src/domain/tasa/exchangeRate.js) | Normaliza y valida las tasas BCV y la tasa activa. |
+| [application/ports/exchangeRateRepository.js](../src/application/ports/exchangeRateRepository.js) | Contrato del histórico de tasas BCV. |
+| [application/ports/activeExchangeRateRepository.js](../src/application/ports/activeExchangeRateRepository.js) | Contrato para la tasa activa del POS. |
+| [application/ports/settingsRepository.js](../src/application/ports/settingsRepository.js) | Contrato de lectura y persistencia de configuración general. |
+| [application/use-cases/manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js) | Casos de uso para el histórico y tasa activa BCV. |
+| [application/use-cases/manageSettings.js](../src/application/use-cases/manageSettings.js) | Casos de uso de lectura y guardado de configuración. |
+| [adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js) | CRUD del histórico BCV en `historico_tasas`. |
+| [adapters/storage/localStorage/activeExchangeRateRepository.js](../src/adapters/storage/localStorage/activeExchangeRateRepository.js) | Persistencia de la tasa activa en `fruteria-tasa`. |
+| [adapters/storage/localStorage/settingsRepository.js](../src/adapters/storage/localStorage/settingsRepository.js) | Persistencia de preferencias en `fruteria-settings`. |
+| [hooks/useApplicationSettings.js](../src/hooks/useApplicationSettings.js) | Estado React de configuración, sincronizado mediante los casos de uso. |
+| [hooks/useActiveExchangeRate.js](../src/hooks/useActiveExchangeRate.js) | Estado React de la tasa activa, sincronizado mediante los casos de uso. |
 | [utils/inventory.js](../src/utils/inventory.js) | Conserva fachadas de compatibilidad para consumidores aún no migrados. |
 | [adapters/persistence/indexeddb/indexedDbCatalogRepository.js](../src/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) | Implementa CRUD de productos, categorías y ramos en IndexedDB. |
 | [application/use-cases/catalogProducts.js](../src/application/use-cases/catalogProducts.js) | Casos de uso de consulta, alta, edición, eliminación y semillas de productos. |
@@ -143,7 +154,7 @@
 
 | Archivo | Función |
 |---------|---------|
-| [useLocalStorage.js](../src/hooks/useLocalStorage.js) | `useState` sincronizado con localStorage. Usado para carrito, tasa, settings. |
+| [useLocalStorage.js](../src/hooks/useLocalStorage.js) | `useState` sincronizado con localStorage. Usado para el carrito. |
 
 ---
 
@@ -155,7 +166,7 @@
 |---------|---------|
 | [features/TasaBcv/components/TasaBcv.jsx](../src/features/TasaBcv/components/TasaBcv.jsx) | UI para registrar/modificar/eliminar tasas manualmente. |
 | [features/TasaBcv/hooks/useTasas.js](../src/features/TasaBcv/hooks/useTasas.js) | Hook personalizado: estado + acciones sobre tasas. |
-| [features/TasaBcv/services/tasaService.js](../src/features/TasaBcv/services/tasaService.js) | CRUD de tasas en IndexedDB. |
+| [features/TasaBcv/services/tasaService.js](../src/features/TasaBcv/services/tasaService.js) | Fachada de compatibilidad que delega en los casos de uso de tasas. |
 
 ---
 
@@ -168,7 +179,7 @@
 | `ramos` | Ramos comerciales. | [RamosComerciales.jsx](../src/components/RamosComerciales.jsx), [ramos.js](../src/utils/ramos.js) |
 | `sales` | Ventas realizadas (cabecera + items). | [App.jsx](../src/App.jsx) (al cobrar), [db.js](../src/utils/db.js) |
 | `stock_movements` | Historial de movimientos de stock (`entrada`, `merma`, `ajuste`, `venta`). | [Inventory.jsx](../src/components/Inventory.jsx), [App.jsx](../src/App.jsx) (al cobrar), [inventory.js](../src/utils/inventory.js) |
-| `historico_tasas` | Historial de tasas BCV registradas. | [TasaBcv.jsx](../src/features/TasaBcv/components/TasaBcv.jsx), [tasaService.js](../src/features/TasaBcv/services/tasaService.js) |
+| `historico_tasas` | Historial de tasas BCV registradas. | [manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js) |
 | `logs` | Eventos del sistema (INFO/WARN/ERROR/FATAL/ALERT). | [logService.js](../src/utils/logService.js) |
 
 ---
@@ -178,8 +189,8 @@
 | Clave | Contenido |
 |-------|-----------|
 | `fruteria-cart` | Items del carrito activo. |
-| `fruteria-tasa` | Tasa USD→Bs activa (def. `36.50`). |
-| `fruteria-settings` | `companyName`, colores, `ramoId`, `pin` (hash), tiempos de sesión, `valuationMethod`, `mostrarDashboardAlInicio`. |
+| `fruteria-tasa` | Tasa USD→Bs activa (def. `36.50`), gestionada por el adaptador de tasa activa. |
+| `fruteria-settings` | `companyName`, colores, `ramoId`, `pin` (hash), tiempos de sesión, `valuationMethod`, `mostrarDashboardAlInicio`; gestionada por el adaptador de configuración. |
 | `fruteria-alert-read-at` | Timestamp ISO de última lectura de alertas. |
 | (sesión) | Timestamp de inicio de sesión para expiración automática. |
 
@@ -194,7 +205,7 @@
 | Modificar flujo de cobro | [PaymentModal.jsx](../src/components/PaymentModal.jsx), [App.jsx](../src/App.jsx) (handler de pago) |
 | Cambiar formato de moneda | [format.js](../src/utils/format.js) |
 | Agregar/quitar campo de producto | [Products.jsx](../src/components/Products.jsx), [db.js](../src/utils/db.js), [data/products.js](../src/data/products.js) |
-| Cambiar tasa activa o histórico | [features/TasaBcv/](../src/features/TasaBcv/), [App.jsx](../src/App.jsx) (loader) |
+| Cambiar tasa activa o histórico | [manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js), [activeExchangeRateRepository.js](../src/adapters/storage/localStorage/activeExchangeRateRepository.js) |
 | Personalizar ticket impresa | [TicketPreview.jsx](../src/components/TicketPreview.jsx) |
 | Gestión de PIN / 3 intentos | [PinPrompt.jsx](../src/components/PinPrompt.jsx), [hash.js](../src/utils/hash.js) |
 | Inventario (stock, movimientos, descuento por venta) | [Inventory.jsx](../src/components/Inventory.jsx), [registerInventoryMovement.js](../src/application/use-cases/registerInventoryMovement.js), [indexedDbInventoryRepository.js](../src/adapters/persistence/indexeddb/indexedDbInventoryRepository.js), [App.jsx](../src/App.jsx) (caso de uso `confirmSale`) |

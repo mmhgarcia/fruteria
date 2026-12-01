@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react'
-import { getTasas, addTasa, updateTasa, deleteTasa } from '../services/tasaService'
+import {
+  addExchangeRate,
+  deleteExchangeRate,
+  getExchangeRates,
+  updateExchangeRate,
+} from '../../../app/compositionRoot'
 
 export function useTasas() {
   const [tasas, setTasas] = useState([])
@@ -11,13 +16,15 @@ export function useTasas() {
     try {
       setLoading(true)
       setError(null)
-      const list = await getTasas()
+      const list = await getExchangeRates()
       setTasas(list)
     } catch (err) {
       setError(err.message)
+      return false
     } finally {
       setLoading(false)
     }
+    return true
   }
 
   useEffect(() => {
@@ -31,11 +38,12 @@ export function useTasas() {
 
   const create = async (data) => {
     try {
-      await addTasa(data)
+      await addExchangeRate(data)
       await loadTasas()
       showMessage('✅ Nueva tasa agregada')
       return { success: true }
     } catch (err) {
+      setError(err.message)
       showMessage('❌ Error al guardar')
       return { success: false, error: err.message }
     }
@@ -43,11 +51,12 @@ export function useTasas() {
 
   const update = async (id, data) => {
     try {
-      await updateTasa(id, data)
+      await updateExchangeRate(id, data)
       await loadTasas()
       showMessage('✅ Registro actualizado')
       return { success: true }
     } catch (err) {
+      setError(err.message)
       showMessage('❌ Error al actualizar')
       return { success: false, error: err.message }
     }
@@ -56,11 +65,12 @@ export function useTasas() {
   const remove = async (id) => {
     if (!window.confirm('¿Deseas eliminar este registro de forma permanente?')) return { success: false }
     try {
-      await deleteTasa(id)
+      await deleteExchangeRate(id)
       await loadTasas()
       showMessage('✅ Registro eliminado')
       return { success: true }
     } catch (err) {
+      setError(err.message)
       showMessage('❌ Error al eliminar')
       return { success: false, error: err.message }
     }

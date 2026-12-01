@@ -4,8 +4,9 @@ import { formatCurrency } from '../../../utils/format'
 import './TasaBcv.css'
 
 export default function TasaBcv({ onClose, onTasaChange }) {
-  const { tasas, loading, message, create, update, remove } = useTasas()
+  const { tasas, loading, error, message, create, update, remove } = useTasas()
   const [editandoId, setEditandoId] = useState(null)
+  const [activeRateError, setActiveRateError] = useState('')
   const [formData, setFormData] = useState({
     fecha_tasa: new Date().toISOString().split('T')[0],
     tasa: '',
@@ -35,8 +36,13 @@ export default function TasaBcv({ onClose, onTasaChange }) {
       : await create(data)
 
     if (result.success) {
-      if (onTasaChange) {
-        onTasaChange(data.tasa)
+      try {
+        if (onTasaChange) {
+          onTasaChange(data.tasa)
+        }
+        setActiveRateError('')
+      } catch (err) {
+        setActiveRateError(`El registro se guardó, pero no se pudo actualizar la tasa activa: ${err.message}`)
       }
       resetForm()
     }
@@ -111,6 +117,9 @@ export default function TasaBcv({ onClose, onTasaChange }) {
             </div>
 
             {message && <div className="tasa-message">{message}</div>}
+            {(error || activeRateError) && (
+              <div className="tasa-message" role="alert">{activeRateError || error}</div>
+            )}
           </form>
 
           <div className="tasa-list-container">

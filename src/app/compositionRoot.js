@@ -8,6 +8,9 @@ import { createGetInventoryOverview } from '../application/use-cases/getInventor
 import { createSetInventoryMinimumStock } from '../application/use-cases/setInventoryMinimumStock'
 import { createGetInventoryValuation } from '../application/use-cases/getInventoryValuation'
 import { createIndexedDbCatalogRepository } from '../adapters/persistence/indexeddb/indexedDbCatalogRepository'
+import { createIndexedDbExchangeRateRepository } from '../adapters/persistence/indexeddb/indexedDbExchangeRateRepository'
+import { createLocalStorageActiveExchangeRateRepository } from '../adapters/storage/localStorage/activeExchangeRateRepository'
+import { createLocalStorageSettingsRepository } from '../adapters/storage/localStorage/settingsRepository'
 import {
   createGetCatalogProducts,
   createSaveCatalogProduct,
@@ -37,11 +40,24 @@ import {
   createGetProductInventoryMovements,
   createGetRecentInventoryMovements,
 } from '../application/use-cases/getInventoryMovements'
+import {
+  createAddExchangeRate,
+  createDeleteExchangeRate,
+  createGetActiveExchangeRate,
+  createGetExchangeRates,
+  createGetLatestExchangeRate,
+  createSetActiveExchangeRate,
+  createUpdateExchangeRate,
+} from '../application/use-cases/manageExchangeRates'
+import { createGetSettings, createSaveSettings } from '../application/use-cases/manageSettings'
 
 const salesRepository = createIndexedDbSalesRepository()
 const inventoryRepository = createIndexedDbInventoryRepository()
 const inventorySettingsRepository = createLocalStorageInventorySettingsRepository()
 const catalogRepository = createIndexedDbCatalogRepository()
+const exchangeRateRepository = createIndexedDbExchangeRateRepository()
+const activeExchangeRateRepository = createLocalStorageActiveExchangeRateRepository()
+const settingsRepository = createLocalStorageSettingsRepository()
 
 export const confirmSale = createConfirmSale({ salesRepository })
 export const getSalesSummaryReport = createGetSalesSummaryReport({ salesRepository })
@@ -81,3 +97,12 @@ export const seedCatalogCategories = createSeedCatalogCategories({ catalogReposi
 export const getCatalogRamos = createGetCatalogRamos({ catalogRepository })
 export const saveCatalogRamo = createSaveCatalogRamo({ catalogRepository })
 export const deleteCatalogRamo = createDeleteCatalogRamo({ catalogRepository })
+export const getExchangeRates = createGetExchangeRates({ exchangeRateRepository })
+export const addExchangeRate = createAddExchangeRate({ exchangeRateRepository })
+export const updateExchangeRate = createUpdateExchangeRate({ exchangeRateRepository })
+export const deleteExchangeRate = createDeleteExchangeRate({ exchangeRateRepository })
+export const getLatestExchangeRate = createGetLatestExchangeRate({ exchangeRateRepository })
+export const getActiveExchangeRate = createGetActiveExchangeRate({ activeExchangeRateRepository })
+export const setActiveExchangeRate = createSetActiveExchangeRate({ activeExchangeRateRepository })
+export const getApplicationSettings = createGetSettings({ settingsRepository })
+export const saveApplicationSettings = createSaveSettings({ settingsRepository })

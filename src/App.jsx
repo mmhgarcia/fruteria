@@ -1,5 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useLocalStorage } from './hooks/useLocalStorage'
+import { useApplicationSettings } from './hooks/useApplicationSettings'
+import { useActiveExchangeRate } from './hooks/useActiveExchangeRate'
 import Header from './components/Header'
 import ProductGrid from './components/ProductGrid'
 import Ticket from './components/Ticket'
@@ -40,7 +42,7 @@ import './App.css'
 
 function App() {
   const [cart, setCart] = useLocalStorage('fruteria-cart', [])
-  const [tasa, setTasa] = useLocalStorage('fruteria-tasa', 36.50)
+  const [tasa, setTasa] = useActiveExchangeRate()
   const [searchTerm, setSearchTerm] = useState('')
   const [currentFilter, setCurrentFilter] = useState('todos')
   const [selectedProduct, setSelectedProduct] = useState(null)
@@ -53,7 +55,7 @@ function App() {
   const [categories, setCategories] = useState([])
   const [loadingProducts, setLoadingProducts] = useState(true)
   const [loadingCategories, setLoadingCategories] = useState(true)
-  const [settings, setSettings] = useLocalStorage('fruteria-settings', {
+  const [settings, setSettings] = useApplicationSettings({
     companyName: 'Frutería POS',
     companyAddress: '',
     companyContact: '',

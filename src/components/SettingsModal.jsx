@@ -34,6 +34,7 @@ export default function SettingsModal({ settings, onSave, onClose, onRefreshBack
   const [showColors, setShowColors] = useState(false)
   const [openSection, setOpenSection] = useState(null)
   const [showPin, setShowPin] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [sessionHoras, setSessionHoras] = useState(settings.sessionHoras ?? 8)
   const [sessionMinutos, setSessionMinutos] = useState(settings.sessionMinutos ?? 0)
   const [sesionInfo, setSesionInfo] = useState(tiempoRestanteSesion)
@@ -43,35 +44,39 @@ export default function SettingsModal({ settings, onSave, onClose, onRefreshBack
   const previousValuationMethod = settings.valuationMethod || VALUATION_METHODS.WEIGHTED_AVG
 
   const handleSave = async () => {
-    // If pin is empty and there was one before, clear it. Otherwise hash the new one.
-    const hashedPin = pin ? await hashPin(pin) : (settings.pin || '')
-    // Trazabilidad contable: registrar cambio de método de valoración.
-    if (valuationMethod !== previousValuationMethod) {
-      try {
-        await addLog(LOG_TYPES.WARNING, 'Método de valoración de inventario cambiado', {
-          anterior: previousValuationMethod,
-          nuevo: valuationMethod,
-          nota: 'El cambio aplica a entradas con costo registradas a partir de este momento. El histórico de movimientos no se recalcula.',
-        })
-      } catch (_) {
-        // No bloqueamos el guardado por un fallo de log.
+    setSaveError('')
+    try {
+      const hashedPin = pin ? await hashPin(pin) : (settings.pin || '')
+      await onSave({
+        companyName: companyName.trim() || 'Mi Negocio',
+        companyAddress: companyAddress.trim(),
+        companyContact: companyContact.trim(),
+        companyMobile: companyMobile.trim(),
+        bgColor,
+        textColor,
+        ramoId: settings.ramoId || '',
+        pin: hashedPin,
+        sessionHoras,
+        sessionMinutos,
+        valuationMethod,
+        mostrarDashboardAlInicio: settings.mostrarDashboardAlInicio ?? true,
+      })
+
+      if (valuationMethod !== previousValuationMethod) {
+        try {
+          await addLog(LOG_TYPES.WARNING, 'Método de valoración de inventario cambiado', {
+            anterior: previousValuationMethod,
+            nuevo: valuationMethod,
+            nota: 'El cambio aplica a entradas con costo registradas a partir de este momento. El histórico de movimientos no se recalcula.',
+          })
+        } catch (_) {
+          // No bloqueamos el guardado por un fallo de log.
+        }
       }
+      onClose()
+    } catch (error) {
+      setSaveError(`No se pudo guardar la configuración: ${error.message}`)
     }
-    onSave({
-      companyName: companyName.trim() || 'Mi Negocio',
-      companyAddress: companyAddress.trim(),
-      companyContact: companyContact.trim(),
-      companyMobile: companyMobile.trim(),
-      bgColor,
-      textColor,
-      ramoId: settings.ramoId || '',
-      pin: hashedPin,
-      sessionHoras,
-      sessionMinutos,
-      valuationMethod,
-      mostrarDashboardAlInicio: settings.mostrarDashboardAlInicio ?? true,
-    })
-    onClose()
   }
 
   return (
@@ -320,6 +325,7 @@ export default function SettingsModal({ settings, onSave, onClose, onRefreshBack
           </div>
 
           <div className="modal-actions">
+            {saveError && <p className="settings-save-error" role="alert">{saveError}</p>}
             <button className="btn-cancel" onClick={onClose}>
               Cancelar
             </button>
