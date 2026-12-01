@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect, useMemo } from 'react'
-import { getSalesByDateRange } from '../utils/db'
+import { useState, useRef, useEffect } from 'react'
+import { getDailyTicketsReport } from '../app/compositionRoot'
 import { formatCurrency } from '../utils/format'
 import './DailyTicketsModal.css'
 
@@ -30,7 +30,9 @@ function getPaymentMethod(sale) {
 
 export default function DailyTicketsModal({ onClose, companyName, tasa }) {
   const [ventas, setVentas] = useState([])
+  const [totales, setTotales] = useState({ totalUSD: 0, totalBS: 0 })
   const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState('')
   const modalRef = useRef(null)
 
   useEffect(() => {
@@ -43,22 +45,26 @@ export default function DailyTicketsModal({ onClose, companyName, tasa }) {
     let cancelled = false
     const cargar = async () => {
       setCargando(true)
-      const hoy = new Date()
-      const inicio = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate(), 0, 0, 0)
-      const fin = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate(), 23, 59, 59, 999)
-      const ventasDelDia = await getSalesByDateRange(inicio, fin)
-      if (!cancelled) {
-        const ordenadas = ventasDelDia.sort((a, b) => new Date(a.date) - new Date(b.date))
-        setVentas(ordenadas)
-        setCargando(false)
+      setError('')
+      try {
+        const hoy = new Date()
+        const inicio = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate(), 0, 0, 0)
+        const fin = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate(), 23, 59, 59, 999)
+        const result = await getDailyTicketsReport({ start: inicio, end: fin })
+        if (cancelled) return
+        setVentas(result.sales)
+        setTotales({ totalUSD: result.totalUSD, totalBS: result.totalBS })
+      } catch (loadError) {
+        if (!cancelled) setError(loadError.message || 'Error al cargar los tickets')
+      } finally {
+        if (!cancelled) setCargando(false)
       }
     }
     cargar()
     return () => { cancelled = true }
   }, [])
 
-  const totalUSD = useMemo(() => ventas.reduce((sum, v) => sum + (v.totalUSD || 0), 0), [ventas])
-  const totalBS = useMemo(() => ventas.reduce((sum, v) => sum + (v.totalBS || 0), 0), [ventas])
+  const { totalUSD, totalBS } = totales
 
   const generarPDF = async () => {
     const { jsPDF } = await import('jspdf')
@@ -278,12 +284,13 @@ export default function DailyTicketsModal({ onClose, companyName, tasa }) {
         </div>
 
         {cargando && <div className="dt-cargando">Cargando tickets…</div>}
+        {!cargando && error && <div className="dt-cargando">{error}</div>}
 
-        {!cargando && ventas.length === 0 && (
+        {!cargando && !error && ventas.length === 0 && (
           <div className="dt-vacio">Sin ventas registradas hoy</div>
         )}
 
-        {!cargando && ventas.length > 0 && (
+        {!cargando && !error && ventas.length > 0 && (
           <div className="dt-lista">
             {ventas.map((sale, idx) => (
               <div key={sale.id || idx} className="dt-ticket-card">

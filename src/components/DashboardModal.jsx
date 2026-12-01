@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
-import { getProducts, getSalesByDateRange } from '../utils/db'
-import { getDashboardData } from '../utils/dashboard'
-import { getInventoryValuation } from '../app/compositionRoot'
+import { getCatalogProducts, getDashboardSalesReport, getInventoryValuation } from '../app/compositionRoot'
+import { computeStockAlerts } from '../utils/stockAlerts'
 import { calcularRango, rangoAIntervalo } from '../utils/dateRange'
 import { formatCurrency } from '../utils/format'
 import './DashboardModal.css'
@@ -19,22 +18,32 @@ const MEDALLAS = ['🥇', '🥈', '🥉']
 export default function DashboardModal({ onClose, ramoId, companyName, mostrarAlInicio, onToggleInicio }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const [preset, setPreset] = useState('Hoy')
 
   useEffect(() => {
     let cancelled = false
     const cargar = async () => {
       setLoading(true)
-      const rango = calcularRango(preset)
-      const { start, end } = rangoAIntervalo(rango.desde, rango.hasta)
-      const [products, sales] = await Promise.all([
-        getProducts(),
-        getSalesByDateRange(start, end),
-      ])
-      const inventoryValuation = await getInventoryValuation({ products, ramoId })
-      if (!cancelled) {
-        setData(getDashboardData(products, sales, ramoId, inventoryValuation))
-        setLoading(false)
+      setError('')
+      try {
+        const rango = calcularRango(preset)
+        const { start, end } = rangoAIntervalo(rango.desde, rango.hasta)
+        const [products, salesReport] = await Promise.all([
+          getCatalogProducts(),
+          getDashboardSalesReport({ start, end }),
+        ])
+        const inventoryValuation = await getInventoryValuation({ products, ramoId })
+        if (cancelled) return
+        setData({
+          ...salesReport,
+          alerts: computeStockAlerts(products, ramoId),
+          inventory: inventoryValuation,
+        })
+      } catch (loadError) {
+        if (!cancelled) setError(loadError.message || 'Error al cargar el dashboard')
+      } finally {
+        if (!cancelled) setLoading(false)
       }
     }
     cargar()
@@ -88,6 +97,7 @@ export default function DashboardModal({ onClose, ramoId, companyName, mostrarAl
           {loading && (
             <div className="dashboard-cargando">Cargando resumen…</div>
           )}
+          {!loading && error && <div className="dashboard-cargando">{error}</div>}
 
           {!loading && data && (
             <div className="dashboard-content">

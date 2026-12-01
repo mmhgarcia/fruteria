@@ -26,6 +26,12 @@ import {
   createSaveCatalogRamo,
   createDeleteCatalogRamo,
 } from '../application/use-cases/catalogRamos'
+import {
+  createGetSalesSummaryReport,
+  createGetBestSellingReport,
+  createGetDailyTicketsReport,
+  createGetDashboardSalesReport,
+} from '../application/use-cases/getSalesReports'
 
 const salesRepository = createIndexedDbSalesRepository()
 const inventoryRepository = createIndexedDbInventoryRepository()
@@ -33,6 +39,10 @@ const inventorySettingsRepository = createLocalStorageInventorySettingsRepositor
 const catalogRepository = createIndexedDbCatalogRepository()
 
 export const confirmSale = createConfirmSale({ salesRepository })
+export const getSalesSummaryReport = createGetSalesSummaryReport({ salesRepository })
+export const getBestSellingReport = createGetBestSellingReport({ salesRepository })
+export const getDailyTicketsReport = createGetDailyTicketsReport({ salesRepository })
+export const getDashboardSalesReport = createGetDashboardSalesReport({ salesRepository })
 export const registerInventoryMovement = createRegisterInventoryMovement({
   inventoryRepository,
   settingsRepository: inventorySettingsRepository,

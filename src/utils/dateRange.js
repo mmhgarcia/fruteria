@@ -11,7 +11,7 @@ function toDateStr(d) {
 
 /**
  * Devuelve el rango (desde/hasta como YYYY-MM-DD) según el preset.
- * @param {'Hoy'|'Semana'|'Mes'|string} preset
+ * @param {'Ayer'|'Hoy'|'Semana'|'Mes'|string} preset
  * @returns {{desde: string, hasta: string} | null}
  */
 export function calcularRango(preset) {
@@ -22,6 +22,11 @@ export function calcularRango(preset) {
   switch (preset) {
     case 'Hoy':
       inicio = hoy
+      break
+    case 'Ayer':
+      inicio = new Date(hoy)
+      inicio.setDate(hoy.getDate() - 1)
+      fin.setDate(hoy.getDate() - 1)
       break
     case 'Semana': {
       const diaSem = hoy.getDay()

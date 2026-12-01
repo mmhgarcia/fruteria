@@ -3,6 +3,10 @@
 // inventario llega calculada desde la capa de aplicación.
 
 import { computeStockAlerts } from './stockAlerts'
+import {
+  calculateDashboardSales,
+  calculateTopProductsByRevenue,
+} from '../domain/sales/salesReports'
 
 /**
  * Agrega las ventas por producto y devuelve los N mejores por monto USD.
@@ -14,26 +18,7 @@ import { computeStockAlerts } from './stockAlerts'
  * @returns {Array<{id, name, icon, um, qty, totalUSD}>}
  */
 export function computeTopProducts(sales, limit = 5) {
-  const map = new Map()
-  for (const sale of sales || []) {
-    for (const item of sale.items || []) {
-      const key = item.id ?? item.name
-      const prev = map.get(key) || {
-        id: item.id,
-        name: item.name,
-        icon: item.icon || '📦',
-        um: item.um || '',
-        totalUSD: 0,
-        qty: 0,
-      }
-      prev.totalUSD += item.totalUSD || 0
-      prev.qty += item.qty || 0
-      map.set(key, prev)
-    }
-  }
-  return Array.from(map.values())
-    .sort((a, b) => b.totalUSD - a.totalUSD)
-    .slice(0, limit)
+  return calculateTopProductsByRevenue(sales, limit)
 }
 
 /**
@@ -51,19 +36,12 @@ export function computeTopProducts(sales, limit = 5) {
  * }}
  */
 export function getDashboardData(products, sales, ramoId, inventoryValuation) {
-  const ventasUSD = (sales || []).reduce((sum, s) => sum + (s.totalUSD || 0), 0)
-  const ventasBS = (sales || []).reduce((sum, s) => sum + (s.totalBS || 0), 0)
-  const tickets = (sales || []).length
+  const report = calculateDashboardSales(sales)
 
   return {
-    kpis: {
-      ventasUSD,
-      ventasBS,
-      tickets,
-      ticketPromedio: tickets > 0 ? ventasUSD / tickets : 0,
-    },
+    kpis: report.kpis,
     alerts: computeStockAlerts(products, ramoId),
     inventory: inventoryValuation,
-    top: computeTopProducts(sales, 5),
+    top: report.top,
   }
 }

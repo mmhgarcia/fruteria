@@ -1,5 +1,6 @@
-import { useState, useRef, useEffect, useMemo } from 'react'
-import { getSalesByDateRange } from '../utils/db'
+import { useState, useRef, useEffect } from 'react'
+import { getBestSellingReport } from '../app/compositionRoot'
+import { calcularRango, rangoAIntervalo } from '../utils/dateRange'
 import { formatCurrency, formatQty } from '../utils/format'
 import {
   exportarBestSellingPDF,
@@ -16,54 +17,21 @@ const PRESETS = ['Hoy', 'Semana', 'Mes']
 const TOP_POR_PAGINA = 10
 const MEDALLAS = ['🥇', '🥈', '🥉']
 
-function toDateStr(d) {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
-}
-
-function calcularRango(preset) {
-  const hoy = new Date()
-  const fin = new Date(hoy)
-  let inicio
-
-  switch (preset) {
-    case 'Hoy':
-      inicio = hoy
-      break
-    case 'Semana': {
-      const diaSem = hoy.getDay()
-      const diff = diaSem === 0 ? 6 : diaSem - 1
-      inicio = new Date(hoy)
-      inicio.setDate(hoy.getDate() - diff)
-      break
-    }
-    case 'Mes':
-      inicio = new Date(hoy.getFullYear(), hoy.getMonth(), 1)
-      break
-    default:
-      return null
-  }
-
-  return { desde: toDateStr(inicio), hasta: toDateStr(fin) }
-}
-
-function rangoAIntervalo(desde, hasta) {
-  return {
-    start: new Date(`${desde}T00:00:00`),
-    end: new Date(`${hasta}T23:59:59.999`),
-  }
-}
-
 export default function BestSellingProductsModal({ onClose, companyName }) {
   const rangoInicial = calcularRango('Hoy')
   const [fechaDesde, setFechaDesde] = useState(rangoInicial.desde)
   const [fechaHasta, setFechaHasta] = useState(rangoInicial.hasta)
   const [presetActivo, setPresetActivo] = useState('Hoy')
   const [pagina, setPagina] = useState(1)
-  const [ventas, setVentas] = useState([])
+  const [reporte, setReporte] = useState({
+    ranking: [],
+    totalProductos: 0,
+    totalUnidades: 0,
+    totalIngresos: 0,
+    top1: undefined,
+  })
   const [cargando, setCargando] = useState(true)
+  const [error, setError] = useState('')
   const modalRef = useRef(null)
 
   useEffect(() => {
@@ -76,12 +44,17 @@ export default function BestSellingProductsModal({ onClose, companyName }) {
     let cancelled = false
     const cargar = async () => {
       setCargando(true)
-      const { start, end } = rangoAIntervalo(fechaDesde, fechaHasta)
-      const ventasEnRango = await getSalesByDateRange(start, end)
-      if (!cancelled) {
-        setVentas(ventasEnRango)
+      setError('')
+      try {
+        const { start, end } = rangoAIntervalo(fechaDesde, fechaHasta)
+        const result = await getBestSellingReport({ start, end })
+        if (cancelled) return
+        setReporte(result)
         setPagina(1)
-        setCargando(false)
+      } catch (loadError) {
+        if (!cancelled) setError(loadError.message || 'Error al cargar el ranking')
+      } finally {
+        if (!cancelled) setCargando(false)
       }
     }
     cargar()
@@ -90,41 +63,7 @@ export default function BestSellingProductsModal({ onClose, companyName }) {
     }
   }, [fechaDesde, fechaHasta])
 
-  const ranking = useMemo(() => {
-    const productosMap = new Map()
-
-    ventas.forEach((sale) => {
-      const tasa = sale.tasa || 0
-      ;(sale.items || []).forEach((item) => {
-        const key = item.id ?? item.name
-        const prev = productosMap.get(key) || {
-          nombre: item.name,
-          icon: item.icon || '📦',
-          um: item.um || 'unidad',
-          cant: 0,
-          totalUSD: 0,
-          totalBS: 0,
-          operaciones: 0,
-        }
-        prev.cant += item.qty || 0
-        prev.totalUSD += item.totalUSD || 0
-        prev.totalBS += (item.totalUSD || 0) * tasa
-        prev.operaciones += 1
-        productosMap.set(key, prev)
-      })
-    })
-
-    return Array.from(productosMap.values())
-      .sort((a, b) => {
-        if (b.cant !== a.cant) return b.cant - a.cant
-        return b.totalUSD - a.totalUSD
-      })
-  }, [ventas])
-
-  const totalProductos = ranking.length
-  const totalUnidades = ranking.reduce((sum, p) => sum + p.cant, 0)
-  const totalIngresos = ranking.reduce((sum, p) => sum + p.totalUSD, 0)
-  const top1 = ranking[0]
+  const { ranking, totalProductos, totalUnidades, totalIngresos, top1 } = reporte
 
   const totalPaginas = Math.max(1, Math.ceil(ranking.length / TOP_POR_PAGINA))
   const paginaSegura = Math.min(pagina, totalPaginas)
@@ -134,14 +73,6 @@ export default function BestSellingProductsModal({ onClose, companyName }) {
   )
 
   const offsetRanking = (paginaSegura - 1) * TOP_POR_PAGINA
-
-  const reporte = {
-    ranking,
-    totalProductos,
-    totalUnidades,
-    totalIngresos,
-    top1,
-  }
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -230,13 +161,14 @@ export default function BestSellingProductsModal({ onClose, companyName }) {
         </div>
 
         {cargando && <div className="bsp-cargando">Cargando ventas…</div>}
+        {!cargando && error && <div className="bsp-cargando">{error}</div>}
 
-        {!cargando && ranking.length === 0 && (
+        {!cargando && !error && ranking.length === 0 && (
           <div className="bsp-vacio">Sin ventas en el período seleccionado</div>
         )}
 
         {/* ── RANKING ── */}
-        {!cargando && ranking.length > 0 && (
+        {!cargando && !error && ranking.length > 0 && (
           <>
             {top1 && paginaSegura === 1 && (
               <div className="bsp-podium">
