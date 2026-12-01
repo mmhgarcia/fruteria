@@ -6,7 +6,7 @@ import {
   hashAdminPin,
   SYSTEM_LOG_TYPES,
 } from '../app/compositionRoot'
-import { VALUATION_METHODS, VALUATION_LABELS } from '../domain/inventory/inventoryMovement'
+import { VALUATION_METHODS, VALUATION_LABELS } from '../features/inventory'
 import { normalizeAdminSessionDuration } from '../domain/security/adminSession'
 import BackupModal from './BackupModal'
 import './SettingsModal.css'

@@ -1,4 +1,4 @@
-import { calculateInventoryValuation } from '../../domain/inventory/inventoryValuation'
+import { calculateInventoryValuation } from '../../domain/inventoryValuation'
 
 /**
  * @param {{

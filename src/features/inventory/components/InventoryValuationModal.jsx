@@ -1,10 +1,9 @@
 import { useState, useEffect, useMemo } from 'react'
-import { formatCurrency } from '../utils/format'
-import { getInventoryValuation } from '../app/compositionRoot'
+import { formatCurrency } from '../../../utils/format'
 import {
   exportarInventoryValuationPDF,
   compartirInventoryValuationPDF,
-} from '../utils/pdfExport'
+} from '../../../utils/pdfExport'
 import './InventoryValuationModal.css'
 
 function formatStockQty(stock, um) {
@@ -20,7 +19,12 @@ function formatFechaCorta(iso) {
   })
 }
 
-export default function InventoryValuationModal({ onClose, companyName, ramoId }) {
+export default function InventoryValuationModal({
+  onClose,
+  companyName,
+  ramoId,
+  getInventoryValuation,
+}) {
   const [valuation, setValuation] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')

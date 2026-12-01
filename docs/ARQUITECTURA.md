@@ -23,8 +23,16 @@
 - **Validación de esta integración:** pruebas enfocadas de Catálogo: 10/10 aprobadas; `npm run build` aprobado.
 - **Hito de reorganización del catálogo:** commit `6f5df02` (`refactor: organizar slice de catálogo e IndexedDB compartido`).
 - **Punto de partida de esta migración:** commit `629a2c9` (`refactor: agregar migraciones IndexedDB explícitas`).
-- **LAST COMMIT:** `9a3352758504865419dd42dc56defca75813cab9` (`feat: completar integración de catálogo hexagonal`).
+- **LAST COMMIT:** `4494b66` (`refactor: eliminar CRUD legacy de catalogo`).
 - **Para retomar en un chat nuevo:** «Sigamos con la feature `catalog` de Frutería; revisa la sección “Continuidad: feature catalog” en docs/ARQUITECTURA.md para el estado actual».
+
+---
+
+## 🔄 Continuidad: feature `inventory`
+
+- **Estado:** dominio, casos de uso, puertos, adaptadores y componentes de Inventario están agrupados bajo `src/features/inventory`. El punto de composición del slice está en `createInventoryFeature.js`; `App.jsx` inyecta los casos de uso a la UI.
+- **Integración:** checkout conserva su confirmación atómica de venta + stock en el repositorio de ventas y consume las reglas de stock mediante la API pública de Inventario. IndexedDB y su esquema continúan siendo infraestructura compartida.
+- **Siguiente slice:** `checkout`, manteniendo intacta la atomicidad de venta, stock e historial.
 
 ---
 
@@ -73,9 +81,9 @@
 | [RamosComerciales.jsx](../src/features/catalog/components/RamosComerciales.jsx) | CRUD de ramos comerciales. Checkbox «Asignar a Empresa». |
 | [Categories.jsx](../src/features/catalog/components/Categories.jsx) | CRUD de categorías filtradas por ramo. |
 | [Products.jsx](../src/features/catalog/components/Products.jsx) | CRUD de productos (con campo `ramoId`, `um`, precio USD). |
-| [Inventory.jsx](../src/components/Inventory.jsx) | Gestión de inventario (entradas, mermas, ajustes, stock mínimo, historial). Lee y persiste en IndexedDB. |
-| [StockAlertModal.jsx](../src/components/StockAlertModal.jsx) | Modal de resumen de stock al tocar el badge del Header: agotados, stock bajo y sin definir. Botón «Ir a Inventario». |
-| [InventoryValuationModal.jsx](../src/components/InventoryValuationModal.jsx) | Inventario Valorizado: valor del inventario según método de valoración, con exportación PDF (ver/compartir/descargar). |
+| [Inventory.jsx](../src/features/inventory/components/Inventory.jsx) | Gestión de inventario (entradas, mermas, ajustes, stock mínimo, historial). |
+| [StockAlertModal.jsx](../src/features/inventory/components/StockAlertModal.jsx) | Modal de resumen de stock al tocar el badge del Header: agotados, stock bajo y sin definir. Botón «Ir a Inventario». |
+| [InventoryValuationModal.jsx](../src/features/inventory/components/InventoryValuationModal.jsx) | Inventario Valorizado: valor del inventario según método de valoración, con exportación PDF (ver/compartir/descargar). |
 
 #### Reportes y análisis
 
@@ -95,8 +103,6 @@
 | Archivo | Función | Stores IndexedDB |
 |---------|---------|------------------|
 | [db.js](../src/utils/db.js) | Operaciones de ventas y registros de backup; conserva exports de compatibilidad para abrir la DB. El CRUD de productos está en `features/catalog`. | `sales`, `backup_registry` |
-| [inventory.js](../src/utils/inventory.js) | Fachadas de compatibilidad para consumidores heredados; no accede directamente a IndexedDB. | — |
-| [stockAlerts.js](../src/utils/stockAlerts.js) | Fachada de compatibilidad para el cálculo de alertas de stock del dominio. | — |
 | [dashboard.js](../src/utils/dashboard.js) | Fachada de compatibilidad para combinar métricas de dominio con alertas e inventario del dashboard. | — |
 | [dateRange.js](../src/utils/dateRange.js) | `calcularRango` (presets Ayer/Hoy/Semana/Mes) y `rangoAIntervalo` para filtros de reportes. | — |
 | [backupService.js](../src/utils/backupService.js) | Export/import de stores respaldables y localStorage usando `backupSchema.js`. | — |
@@ -119,23 +125,23 @@
 | [features/catalog/domain/](../src/features/catalog/domain) | Normalización de productos, categorías y ramos; ordenamiento puro de categorías. |
 | [features/catalog/data/](../src/features/catalog/data) | Datos semilla del catálogo y lookup de ramos. |
 | [domain/sales/](../src/domain/sales) | Totales y creación pura de la fotografía de venta. |
-| [domain/inventory/stockPolicy.js](../src/domain/inventory/stockPolicy.js) | Clasificación de stock y reglas puras asociadas. |
-| [domain/inventory/inventoryMovement.js](../src/domain/inventory/inventoryMovement.js) | Reglas de movimientos, stock resultante y valoración de costos. |
-| [domain/inventory/inventoryValuation.js](../src/domain/inventory/inventoryValuation.js) | Cálculo puro del inventario valorizado, agrupación por categoría y filtro por ramo. |
+| [features/inventory/domain/stockPolicy.js](../src/features/inventory/domain/stockPolicy.js) | Clasificación de stock y reglas puras asociadas. |
+| [features/inventory/domain/inventoryMovement.js](../src/features/inventory/domain/inventoryMovement.js) | Reglas de movimientos, stock resultante y valoración de costos. |
+| [features/inventory/domain/inventoryValuation.js](../src/features/inventory/domain/inventoryValuation.js) | Cálculo puro del inventario valorizado, agrupación por categoría y filtro por ramo. |
 | [domain/sales/salesReports.js](../src/domain/sales/salesReports.js) | Cálculos puros del resumen de ventas, ranking, tickets diarios y métricas del dashboard. |
 | [application/ports/salesRepository.js](../src/application/ports/salesRepository.js) | Contrato de persistencia/consulta de ventas y confirmación transaccional. |
-| [application/ports/inventoryRepository.js](../src/application/ports/inventoryRepository.js) | Contrato del puerto de movimientos de inventario. |
-| [application/ports/inventorySettingsRepository.js](../src/application/ports/inventorySettingsRepository.js) | Contrato para consultar la política de valoración activa. |
+| [features/inventory/application/ports/inventoryRepository.js](../src/features/inventory/application/ports/inventoryRepository.js) | Contrato del puerto de movimientos de inventario. |
+| [features/inventory/application/ports/inventorySettingsRepository.js](../src/features/inventory/application/ports/inventorySettingsRepository.js) | Contrato para consultar la política de valoración activa. |
 | [application/use-cases/confirmSale.js](../src/application/use-cases/confirmSale.js) | Construye la venta con el dominio y coordina su confirmación. |
-| [application/use-cases/registerInventoryMovement.js](../src/application/use-cases/registerInventoryMovement.js) | Valida y coordina entradas, mermas y ajustes; deriva el costo unitario del costo total de compra. |
-| [application/use-cases/getInventoryOverview.js](../src/application/use-cases/getInventoryOverview.js) | Consulta productos, historial reciente y método de valoración para la pantalla de inventario. |
-| [application/use-cases/getInventoryMovements.js](../src/application/use-cases/getInventoryMovements.js) | Consulta historial reciente o por producto y coordina la operación de descuento heredada. |
-| [application/use-cases/setInventoryMinimumStock.js](../src/application/use-cases/setInventoryMinimumStock.js) | Valida y actualiza el stock mínimo de un producto. |
-| [application/use-cases/getInventoryValuation.js](../src/application/use-cases/getInventoryValuation.js) | Obtiene productos y política de valoración y construye el reporte. |
+| [features/inventory/application/use-cases/registerInventoryMovement.js](../src/features/inventory/application/use-cases/registerInventoryMovement.js) | Valida y coordina entradas, mermas y ajustes; deriva el costo unitario del costo total de compra. |
+| [features/inventory/application/use-cases/getInventoryOverview.js](../src/features/inventory/application/use-cases/getInventoryOverview.js) | Consulta productos, historial reciente y método de valoración para la pantalla de inventario. |
+| [features/inventory/application/use-cases/getInventoryMovements.js](../src/features/inventory/application/use-cases/getInventoryMovements.js) | Consulta historial reciente o por producto y coordina la operación de descuento heredada. |
+| [features/inventory/application/use-cases/setInventoryMinimumStock.js](../src/features/inventory/application/use-cases/setInventoryMinimumStock.js) | Valida y actualiza el stock mínimo de un producto. |
+| [features/inventory/application/use-cases/getInventoryValuation.js](../src/features/inventory/application/use-cases/getInventoryValuation.js) | Obtiene productos y política de valoración y construye el reporte. |
 | [application/use-cases/getSalesReports.js](../src/application/use-cases/getSalesReports.js) | Consulta ventas por rango y prepara resumen, ranking, tickets diarios o métricas del dashboard. |
 | [adapters/persistence/indexeddb/indexedDbSalesRepository.js](../src/adapters/persistence/indexeddb/indexedDbSalesRepository.js) | Implementa la transacción atómica de venta y la consulta de ventas por rango en IndexedDB. |
-| [adapters/persistence/indexeddb/indexedDbInventoryRepository.js](../src/adapters/persistence/indexeddb/indexedDbInventoryRepository.js) | Consulta productos/historial y persiste entradas, ajustes, mermas y descuentos de stock en IndexedDB. |
-| [adapters/storage/localStorage/inventorySettingsRepository.js](../src/adapters/storage/localStorage/inventorySettingsRepository.js) | Lee la política de valoración desde la configuración local. |
+| [features/inventory/adapters/persistence/indexeddb/indexedDbInventoryRepository.js](../src/features/inventory/adapters/persistence/indexeddb/indexedDbInventoryRepository.js) | Consulta productos/historial y persiste entradas, ajustes, mermas y descuentos de stock en IndexedDB. |
+| [features/inventory/adapters/storage/localStorage/inventorySettingsRepository.js](../src/features/inventory/adapters/storage/localStorage/inventorySettingsRepository.js) | Lee la política de valoración desde la configuración local. |
 | [domain/tasa/exchangeRate.js](../src/domain/tasa/exchangeRate.js) | Normaliza y valida las tasas BCV y la tasa activa. |
 | [application/ports/exchangeRateRepository.js](../src/application/ports/exchangeRateRepository.js) | Contrato del histórico de tasas BCV. |
 | [application/ports/activeExchangeRateRepository.js](../src/application/ports/activeExchangeRateRepository.js) | Contrato para la tasa activa del POS. |
@@ -160,7 +166,6 @@
 | [application/ports/alertReadAtRepository.js](../src/application/ports/alertReadAtRepository.js) | Contrato para registrar cuándo se leyeron las alertas. |
 | [application/ports/adminSessionRepository.js](../src/application/ports/adminSessionRepository.js) | Contrato de persistencia de sesión y bloqueo de PIN. |
 | [application/ports/pinHasher.js](../src/application/ports/pinHasher.js) | Contrato de hashing criptográfico del PIN. |
-| [utils/inventory.js](../src/utils/inventory.js) | Conserva fachadas de compatibilidad para consumidores aún no migrados. |
 | [features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) | Implementa CRUD de productos, categorías y ramos en IndexedDB. |
 | [features/catalog/application/use-cases/catalogProducts.js](../src/features/catalog/application/use-cases/catalogProducts.js) | Casos de uso de consulta, alta, edición, eliminación y semillas de productos. |
 | [features/catalog/application/use-cases/catalogCategories.js](../src/features/catalog/application/use-cases/catalogCategories.js) | Casos de uso de categorías y reordenamiento. |
@@ -196,6 +201,18 @@
 | [features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) | Implementación IndexedDB del puerto del catálogo. |
 | [features/catalog/data/](../src/features/catalog/data) | Semillas y datos de referencia de ramos. |
 
+#### `inventory/` — Stock, movimientos y valoración
+
+| Archivo / carpeta | Función |
+|-------------------|---------|
+| [features/inventory/components/](../src/features/inventory/components) | UI de inventario, alertas y valorización; recibe los casos de uso por inyección. |
+| [features/inventory/application/use-cases/](../src/features/inventory/application/use-cases) | Consulta del inventario, movimientos, mínimos y valoración. |
+| [features/inventory/application/ports/](../src/features/inventory/application/ports) | Contratos de persistencia del inventario y configuración de valoración. |
+| [features/inventory/domain/](../src/features/inventory/domain) | Reglas de stock, movimientos, costos y valorización. |
+| [features/inventory/adapters/](../src/features/inventory/adapters) | Persistencia IndexedDB y lectura local del método de valoración. |
+| [features/inventory/createInventoryFeature.js](../src/features/inventory/createInventoryFeature.js) | Ensambla los casos de uso con los adaptadores concretos del slice. |
+| [features/inventory/index.js](../src/features/inventory/index.js) | API pública con reglas y constantes de inventario usadas por otros slices. |
+
 #### `TasaBcv/` — Histórico de tasas BCV
 
 | Archivo | Función |
@@ -214,7 +231,7 @@
 | `categories` | Categorías con ícono y `ramoId`. | [Categories.jsx](../src/features/catalog/components/Categories.jsx), [indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) |
 | `ramos` | Ramos comerciales. | [RamosComerciales.jsx](../src/features/catalog/components/RamosComerciales.jsx), [indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) |
 | `sales` | Ventas realizadas (cabecera + items). | [App.jsx](../src/App.jsx) (al cobrar), [db.js](../src/utils/db.js) |
-| `stock_movements` | Historial de movimientos de stock (`entrada`, `merma`, `ajuste`, `venta`). | [Inventory.jsx](../src/components/Inventory.jsx), [App.jsx](../src/App.jsx) (al cobrar), [inventory.js](../src/utils/inventory.js) |
+| `stock_movements` | Historial de movimientos de stock (`entrada`, `merma`, `ajuste`, `venta`). | [Inventory.jsx](../src/features/inventory/components/Inventory.jsx), [App.jsx](../src/App.jsx) (al cobrar) |
 | `historico_tasas` | Historial de tasas BCV registradas. | [manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js) |
 | `logs` | Eventos del sistema (INFO/WARNING/ERROR/FATAL/ALERT). | [manageSystemLogs.js](../src/application/use-cases/manageSystemLogs.js), [indexedDbSystemLogRepository.js](../src/adapters/persistence/indexeddb/indexedDbSystemLogRepository.js) |
 
@@ -245,15 +262,15 @@
 | Cambiar tasa activa o histórico | [manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js), [activeExchangeRateRepository.js](../src/adapters/storage/localStorage/activeExchangeRateRepository.js) |
 | Personalizar ticket impresa | [TicketPreview.jsx](../src/components/TicketPreview.jsx) |
 | Gestión de PIN / 3 intentos | [PinPrompt.jsx](../src/components/PinPrompt.jsx), [verifyAdminPin.js](../src/application/use-cases/verifyAdminPin.js), [adminSession.js](../src/domain/security/adminSession.js), [webCryptoPinHasher.js](../src/adapters/security/webCryptoPinHasher.js) |
-| Inventario (stock, movimientos, descuento por venta) | [Inventory.jsx](../src/components/Inventory.jsx), [registerInventoryMovement.js](../src/application/use-cases/registerInventoryMovement.js), [indexedDbInventoryRepository.js](../src/adapters/persistence/indexeddb/indexedDbInventoryRepository.js), [App.jsx](../src/App.jsx) (caso de uso `confirmSale`) |
-| Método de valoración de inventario (configurable) | [SettingsModal.jsx](../src/components/SettingsModal.jsx), [inventoryMovement.js](../src/domain/inventory/inventoryMovement.js), [getInventoryValuationMethod.js](../src/application/use-cases/getInventoryValuationMethod.js) |
+| Inventario (stock, movimientos, descuento por venta) | [Inventory.jsx](../src/features/inventory/components/Inventory.jsx), [registerInventoryMovement.js](../src/features/inventory/application/use-cases/registerInventoryMovement.js), [indexedDbInventoryRepository.js](../src/features/inventory/adapters/persistence/indexeddb/indexedDbInventoryRepository.js), [App.jsx](../src/App.jsx) (caso de uso `confirmSale`) |
+| Método de valoración de inventario (configurable) | [SettingsModal.jsx](../src/components/SettingsModal.jsx), [inventoryMovement.js](../src/features/inventory/domain/inventoryMovement.js), [getInventoryValuationMethod.js](../src/features/inventory/application/use-cases/getInventoryValuationMethod.js) |
 | Cambiar o agregar tipo de log | [systemLog.js](../src/domain/security/systemLog.js), [manageSystemLogs.js](../src/application/use-cases/manageSystemLogs.js), [LogsViewerModal.jsx](../src/components/LogsViewerModal.jsx) |
 | Backup / restaurar datos | [BackupModal.jsx](../src/components/BackupModal.jsx), [backupService.js](../src/utils/backupService.js) |
 | Reportes / PDFs | [SalesReportModal.jsx](../src/components/SalesReportModal.jsx), [pdfExport.js](../src/utils/pdfExport.js) |
 | Dashboard del día (KPIs, top, valor inventario) | [DashboardModal.jsx](../src/components/DashboardModal.jsx), [dashboard.js](../src/utils/dashboard.js), [dateRange.js](../src/utils/dateRange.js) |
 | Consultas y cálculos de reportes de ventas | [getSalesReports.js](../src/application/use-cases/getSalesReports.js), [salesReports.js](../src/domain/sales/salesReports.js), [indexedDbSalesRepository.js](../src/adapters/persistence/indexeddb/indexedDbSalesRepository.js) |
-| Resumen de stock al tocar el badge del Header | [StockAlertModal.jsx](../src/components/StockAlertModal.jsx), [stockPolicy.js](../src/domain/inventory/stockPolicy.js) |
-| Inventario valorizado (valor del stock) | [InventoryValuationModal.jsx](../src/components/InventoryValuationModal.jsx), [getInventoryValuation.js](../src/application/use-cases/getInventoryValuation.js) |
+| Resumen de stock al tocar el badge del Header | [StockAlertModal.jsx](../src/features/inventory/components/StockAlertModal.jsx), [stockPolicy.js](../src/features/inventory/domain/stockPolicy.js) |
+| Inventario valorizado (valor del stock) | [InventoryValuationModal.jsx](../src/features/inventory/components/InventoryValuationModal.jsx), [getInventoryValuation.js](../src/features/inventory/application/use-cases/getInventoryValuation.js) |
 | Colores / tema | [App.jsx](../src/App.jsx) (lee `bgColor`/`textColor`), [SettingsModal.jsx](../src/components/SettingsModal.jsx) |
 | Versión de DB / nuevas stores | Agregar una migración en [database.js](../src/shared/infrastructure/indexeddb/database.js); su inclusión en backup se deriva de la definición de store. |
 

@@ -1,18 +1,11 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 
 // Polyfill de IndexedDB en memoria ANTES de importar nuestros módulos.
 import 'fake-indexeddb/auto'
 
-// addLog está importado en inventory.js; se lo mockea vía vi.mock (ESM read-only).
-vi.mock('../src/utils/logService', () => ({
-  LOG_TYPES: {
-    INFO: 'INFO', WARNING: 'WARNING', ERROR: 'ERROR', FATAL: 'FATAL', ALERT: 'ALERT',
-  },
-  addLog: vi.fn().mockResolvedValue({}),
-}))
-
-import { descontarStockVenta, registrarMovimiento, MOVEMENT_TYPES } from '../src/utils/inventory'
+import { MOVEMENT_TYPES } from '../src/features/inventory'
 import {
+  deductStockForSale,
   getProductInventoryMovements,
   getRecentInventoryMovements,
   getInventoryOverview,
@@ -83,7 +76,7 @@ describe('descontarStockVenta (integración con IndexedDB)', () => {
 
     await putProduct(db, { id: 1, name: 'Manzana', stock: 10, stockMin: 2 })
 
-    const res = await descontarStockVenta([{ id: 1, name: 'Manzana', qty: 4 }])
+    const res = await deductStockForSale([{ id: 1, name: 'Manzana', qty: 4 }])
 
     const products = await getProducts(db)
     expect(products.find((p) => p.id === 1).stock).toBe(6)
@@ -102,7 +95,7 @@ describe('descontarStockVenta (integración con IndexedDB)', () => {
 
     await putProduct(db, { id: 1, name: 'Manzana', stock: 3, stockMin: 2 })
 
-    const res = await descontarStockVenta([{ id: 1, name: 'Manzana', qty: 10 }])
+    const res = await deductStockForSale([{ id: 1, name: 'Manzana', qty: 10 }])
 
     const products = await getProducts(db)
     expect(products.find((p) => p.id === 1).stock).toBe(0)
@@ -112,7 +105,7 @@ describe('descontarStockVenta (integración con IndexedDB)', () => {
   })
 
   it('devuelve vacío sin items', async () => {
-    const res = await descontarStockVenta([])
+    const res = await deductStockForSale([])
     expect(res).toEqual({ descontados: [], faltantes: [], alertas: [] })
   })
 })
@@ -136,7 +129,7 @@ describe('registrarMovimiento (ajuste a la baja)', () => {
     db = await openTestDB()
     await putProduct(db, { id: 1, name: 'Manzana', stock: 10 })
 
-    const res = await registrarMovimiento({ productId: 1, tipo: MOVEMENT_TYPES.AJUSTE, cantidad: -3, motivo: 'Conteo físico' })
+    const res = await registerInventoryMovement({ productId: 1, tipo: MOVEMENT_TYPES.AJUSTE, cantidad: -3, motivo: 'Conteo físico' })
 
     const products = await getProducts(db)
     expect(products.find((p) => p.id === 1).stock).toBe(7)
@@ -153,7 +146,7 @@ describe('registrarMovimiento (ajuste a la baja)', () => {
     db = await openTestDB()
     await putProduct(db, { id: 1, name: 'Manzana', stock: 5 })
 
-    const res = await registrarMovimiento({ productId: 1, tipo: MOVEMENT_TYPES.AJUSTE, cantidad: 4, motivo: 'Conteo físico' })
+    const res = await registerInventoryMovement({ productId: 1, tipo: MOVEMENT_TYPES.AJUSTE, cantidad: 4, motivo: 'Conteo físico' })
 
     const products = await getProducts(db)
     expect(products.find((p) => p.id === 1).stock).toBe(9)
@@ -164,11 +157,11 @@ describe('registrarMovimiento (ajuste a la baja)', () => {
     db = await openTestDB()
     await putProduct(db, { id: 1, name: 'Manzana', stock: 4, costoPromedio: 2 })
 
-    const res = await registrarMovimiento({
+    const res = await registerInventoryMovement({
       productId: 1,
       tipo: MOVEMENT_TYPES.ENTRADA,
       cantidad: 3,
-      costoUnitario: 5,
+      costoTotal: 15,
       motivo: 'Compra',
     })
 
@@ -216,16 +209,16 @@ describe('registrarMovimiento (ajuste a la baja)', () => {
   it('rechaza un ajuste con cantidad 0', async () => {
     db = await openTestDB()
     await putProduct(db, { id: 1, name: 'Manzana', stock: 10 })
-    await expect(registrarMovimiento({ productId: 1, tipo: MOVEMENT_TYPES.AJUSTE, cantidad: 0 }))
+    await expect(registerInventoryMovement({ productId: 1, tipo: MOVEMENT_TYPES.AJUSTE, cantidad: 0 }))
       .rejects.toThrow(/cantidad/)
   })
 
   it('rechaza cantidad negativa para merma y entrada (solo ajuste lo permite)', async () => {
     db = await openTestDB()
     await putProduct(db, { id: 1, name: 'Manzana', stock: 10 })
-    await expect(registrarMovimiento({ productId: 1, tipo: MOVEMENT_TYPES.MERMA, cantidad: -2 }))
+    await expect(registerInventoryMovement({ productId: 1, tipo: MOVEMENT_TYPES.MERMA, cantidad: -2 }))
       .rejects.toThrow(/cantidad/)
-    await expect(registrarMovimiento({ productId: 1, tipo: MOVEMENT_TYPES.ENTRADA, cantidad: -2 }))
+    await expect(registerInventoryMovement({ productId: 1, tipo: MOVEMENT_TYPES.ENTRADA, cantidad: -2 }))
       .rejects.toThrow(/cantidad/)
   })
 })

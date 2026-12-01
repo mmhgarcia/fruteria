@@ -1,12 +1,6 @@
 import { createIndexedDbSalesRepository } from '../adapters/persistence/indexeddb/indexedDbSalesRepository'
-import { createIndexedDbInventoryRepository } from '../adapters/persistence/indexeddb/indexedDbInventoryRepository'
-import { createLocalStorageInventorySettingsRepository } from '../adapters/storage/localStorage/inventorySettingsRepository'
 import { createConfirmSale } from '../application/use-cases/confirmSale'
-import { createRegisterInventoryMovement } from '../application/use-cases/registerInventoryMovement'
-import { createGetInventoryValuationMethod } from '../application/use-cases/getInventoryValuationMethod'
-import { createGetInventoryOverview } from '../application/use-cases/getInventoryOverview'
-import { createSetInventoryMinimumStock } from '../application/use-cases/setInventoryMinimumStock'
-import { createGetInventoryValuation } from '../application/use-cases/getInventoryValuation'
+import { createInventoryFeature } from '../features/inventory/createInventoryFeature'
 import { createIndexedDbCatalogRepository } from '../features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository'
 import { createIndexedDbExchangeRateRepository } from '../adapters/persistence/indexeddb/indexedDbExchangeRateRepository'
 import { createIndexedDbSystemLogRepository } from '../adapters/persistence/indexeddb/indexedDbSystemLogRepository'
@@ -41,11 +35,6 @@ import {
   createGetDashboardSalesReport,
 } from '../application/use-cases/getSalesReports'
 import {
-  createDeductStockForSale,
-  createGetProductInventoryMovements,
-  createGetRecentInventoryMovements,
-} from '../application/use-cases/getInventoryMovements'
-import {
   createAddExchangeRate,
   createDeleteExchangeRate,
   createGetActiveExchangeRate,
@@ -75,8 +64,7 @@ import { createHashAdminPin, createVerifyAdminPin } from '../application/use-cas
 import { SYSTEM_LOG_TYPES } from '../domain/security/systemLog'
 
 const salesRepository = createIndexedDbSalesRepository()
-const inventoryRepository = createIndexedDbInventoryRepository()
-const inventorySettingsRepository = createLocalStorageInventorySettingsRepository()
+export const inventoryUseCases = createInventoryFeature()
 const catalogRepository = createIndexedDbCatalogRepository()
 const exchangeRateRepository = createIndexedDbExchangeRateRepository()
 const activeExchangeRateRepository = createLocalStorageActiveExchangeRateRepository()
@@ -91,27 +79,16 @@ export const getSalesSummaryReport = createGetSalesSummaryReport({ salesReposito
 export const getBestSellingReport = createGetBestSellingReport({ salesRepository })
 export const getDailyTicketsReport = createGetDailyTicketsReport({ salesRepository })
 export const getDashboardSalesReport = createGetDashboardSalesReport({ salesRepository })
-export const registerInventoryMovement = createRegisterInventoryMovement({
-  inventoryRepository,
-  settingsRepository: inventorySettingsRepository,
-})
-export const deductStockForSale = createDeductStockForSale({ inventoryRepository })
-export const getRecentInventoryMovements = createGetRecentInventoryMovements({ inventoryRepository })
-export const getProductInventoryMovements = createGetProductInventoryMovements({ inventoryRepository })
-export const getInventoryValuationMethod = createGetInventoryValuationMethod({
-  settingsRepository: inventorySettingsRepository,
-})
-export const getInventoryOverview = createGetInventoryOverview({
-  inventoryRepository,
-  settingsRepository: inventorySettingsRepository,
-})
-export const setInventoryMinimumStock = createSetInventoryMinimumStock({
-  inventoryRepository,
-})
-export const getInventoryValuation = createGetInventoryValuation({
-  inventoryRepository,
-  settingsRepository: inventorySettingsRepository,
-})
+export const {
+  registerInventoryMovement,
+  deductStockForSale,
+  getRecentInventoryMovements,
+  getProductInventoryMovements,
+  getInventoryValuationMethod,
+  getInventoryOverview,
+  setInventoryMinimumStock,
+  getInventoryValuation,
+} = inventoryUseCases
 export const catalogUseCases = Object.freeze({
   getCatalogProducts: createGetCatalogProducts({ catalogRepository }),
   saveCatalogProduct: createSaveCatalogProduct({ catalogRepository }),

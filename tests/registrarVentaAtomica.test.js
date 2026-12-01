@@ -3,14 +3,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 // Polyfill de IndexedDB en memoria ANTES de importar nuestros módulos.
 import 'fake-indexeddb/auto'
 
-// Mock del logService (inventory.js importa addLog a través de la cadena).
-vi.mock('../src/utils/logService', () => ({
-  LOG_TYPES: {
-    INFO: 'INFO', WARNING: 'WARNING', ERROR: 'ERROR', FATAL: 'FATAL', ALERT: 'ALERT',
-  },
-  addLog: vi.fn().mockResolvedValue({}),
-}))
-
 // vi.hoisted() corre antes de los vi.mock hoisted, así que el spy ya existe
 // cuando la infraestructura IndexedDB es mockeada.
 const mocks = vi.hoisted(() => ({
@@ -24,7 +16,7 @@ vi.mock('../src/shared/infrastructure/indexeddb/database', async () => {
 
 // Imports DESPUÉS del mock.
 const dbReal = await vi.importActual('../src/shared/infrastructure/indexeddb/database')
-const { registrarVentaAtomica } = await import('../src/utils/inventory')
+const { registrarVentaAtomica } = await import('../src/adapters/persistence/indexeddb/indexedDbSalesRepository')
 const { DB_VERSION } = dbReal
 
 const STORES = ['products', 'categories', 'historico_tasas', 'sales', 'ramos', 'logs', 'stock_movements']

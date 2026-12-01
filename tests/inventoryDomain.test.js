@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calcularCambioStockVenta, clasificarStock } from '../src/domain/inventory/stockPolicy'
+import { calcularCambioStockVenta, clasificarStock } from '../src/features/inventory/domain/stockPolicy'
 
 describe('inventory domain stock policy', () => {
   it('classifies stock with the configured thresholds', () => {

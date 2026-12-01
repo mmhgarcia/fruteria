@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { calculateInventoryValuation } from '../src/domain/inventory/inventoryValuation'
-import { VALUATION_LABELS, VALUATION_METHODS } from '../src/domain/inventory/inventoryMovement'
+import { calculateInventoryValuation } from '../src/features/inventory/domain/inventoryValuation'
+import { VALUATION_LABELS, VALUATION_METHODS } from '../src/features/inventory/domain/inventoryMovement'
 
 describe('calculateInventoryValuation', () => {
   const generatedAt = '2026-12-01T04:30:00.000Z'

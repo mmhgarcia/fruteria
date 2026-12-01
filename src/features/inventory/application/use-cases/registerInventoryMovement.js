@@ -1,5 +1,5 @@
-import { MOVEMENT_TYPES } from '../../domain/inventory/stockPolicy'
-import { calcularCostoUnitario } from '../../domain/inventory/inventoryMovement'
+import { MOVEMENT_TYPES } from '../../domain/stockPolicy'
+import { calcularCostoUnitario } from '../../domain/inventoryMovement'
 
 /**
  * @param {{

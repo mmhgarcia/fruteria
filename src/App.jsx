@@ -16,14 +16,14 @@ import TasaBcv from './features/TasaBcv/components/TasaBcv'
 import SalesReportModal from './components/SalesReportModal'
 import BestSellingProductsModal from './components/BestSellingProductsModal'
 import DailyTicketsModal from './components/DailyTicketsModal'
-import InventoryValuationModal from './components/InventoryValuationModal'
+import InventoryValuationModal from './features/inventory/components/InventoryValuationModal'
 import DashboardModal from './components/DashboardModal'
 import LogsViewerModal from './components/LogsViewerModal'
 import Categories from './features/catalog/components/Categories'
 import Products from './features/catalog/components/Products'
 import RamosComerciales from './features/catalog/components/RamosComerciales'
-import Inventory from './components/Inventory'
-import StockAlertModal from './components/StockAlertModal'
+import Inventory from './features/inventory/components/Inventory'
+import StockAlertModal from './features/inventory/components/StockAlertModal'
 import {
   addSystemLog,
   catalogUseCases,
@@ -33,6 +33,7 @@ import {
   getAdminSession,
   getCatalogProducts,
   getUnreadAlertCount,
+  inventoryUseCases,
   isAdminSessionActive,
   markAlertsRead,
   seedCatalogProducts,
@@ -44,7 +45,7 @@ import {
   SYSTEM_LOG_TYPES,
 } from './app/compositionRoot'
 import { calcularTotales } from './utils/calcTotals'
-import { calculateStockAlerts } from './domain/inventory/stockPolicy'
+import { calculateStockAlerts } from './features/inventory'
 import { getRamoPorId } from './features/catalog/data/catalogRamos'
 import { runAutoBackupIfDue } from './utils/backupService'
 import './App.css'
@@ -634,6 +635,7 @@ function App() {
         <InventoryValuationModal
           companyName={settings.companyName}
           ramoId={settings.ramoId}
+          getInventoryValuation={inventoryUseCases.getInventoryValuation}
           onClose={() => setShowInventoryValuation(false)}
         />
       )}
@@ -644,6 +646,7 @@ function App() {
           companyName={settings.companyName}
           mostrarAlInicio={settings.mostrarDashboardAlInicio !== false}
           onToggleInicio={handleToggleDashboardInicio}
+          getInventoryValuation={inventoryUseCases.getInventoryValuation}
           onClose={() => setShowDashboard(false)}
         />
       )}
@@ -698,6 +701,7 @@ function App() {
 
       {showInventory && (
         <Inventory
+          inventoryUseCases={inventoryUseCases}
           onClose={() => {
             setShowInventory(false)
             loadProducts()

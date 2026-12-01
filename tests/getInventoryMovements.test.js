@@ -3,7 +3,7 @@ import {
   createDeductStockForSale,
   createGetProductInventoryMovements,
   createGetRecentInventoryMovements,
-} from '../src/application/use-cases/getInventoryMovements'
+} from '../src/features/inventory/application/use-cases/getInventoryMovements'
 
 describe('inventory movement query and compatibility use cases', () => {
   it('delegates recent and per-product history queries', async () => {

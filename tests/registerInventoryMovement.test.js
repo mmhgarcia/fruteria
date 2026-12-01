@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createRegisterInventoryMovement } from '../src/application/use-cases/registerInventoryMovement'
-import { MOVEMENT_TYPES } from '../src/domain/inventory/stockPolicy'
+import { createRegisterInventoryMovement } from '../src/features/inventory/application/use-cases/registerInventoryMovement'
+import { MOVEMENT_TYPES } from '../src/features/inventory/domain/stockPolicy'
 
 describe('registerInventoryMovement use case', () => {
   it('loads the valuation policy for a costed entry and delegates the command', async () => {

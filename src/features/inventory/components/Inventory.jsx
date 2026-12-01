@@ -1,12 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import './Inventory.css'
-import { clasificarStock, MOVEMENT_TYPES } from '../domain/inventory/stockPolicy'
-import { VALUATION_LABELS, VALUATION_METHODS } from '../domain/inventory/inventoryMovement'
-import {
-  getInventoryOverview,
-  registerInventoryMovement,
-  setInventoryMinimumStock,
-} from '../app/compositionRoot'
+import { clasificarStock, MOVEMENT_TYPES, VALUATION_LABELS, VALUATION_METHODS } from '..'
 
 const FILTERS = [
   { id: 'todo',    label: 'Todo' },
@@ -169,7 +163,12 @@ function MovementForm({ type, products, onSubmit, onClose }) {
   )
 }
 
-export default function Inventory({ onClose, ramoId }) {
+export default function Inventory({ onClose, ramoId, inventoryUseCases }) {
+  const {
+    getInventoryOverview,
+    registerInventoryMovement,
+    setInventoryMinimumStock,
+  } = inventoryUseCases
   const [products, setProducts] = useState([])
   const [history, setHistory] = useState([])
   const [search, setSearch] = useState('')

@@ -2,7 +2,7 @@
 // Cómputo del dashboard: KPIs, alertas y top productos. La valoración del
 // inventario llega calculada desde la capa de aplicación.
 
-import { calculateStockAlerts } from '../domain/inventory/stockPolicy'
+import { calculateStockAlerts } from '../features/inventory'
 import {
   calculateDashboardSales,
   calculateTopProductsByRevenue,

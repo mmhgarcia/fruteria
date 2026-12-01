@@ -1,9 +1,9 @@
-import { openDB } from '../../../shared/infrastructure/indexeddb/database'
-import { createInventoryMovement } from '../../../domain/inventory/inventoryMovement'
+import { openDB } from '../../../../../shared/infrastructure/indexeddb/database'
+import { createInventoryMovement } from '../../../domain/inventoryMovement'
 import {
   MOVEMENT_TYPES,
   calcularCambioStockVenta,
-} from '../../../domain/inventory/stockPolicy'
+} from '../../../domain/stockPolicy'
 
 export async function getProducts() {
   const db = await openDB()

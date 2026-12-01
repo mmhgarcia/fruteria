@@ -4,8 +4,8 @@ import {
   calcularCostoEntrada,
   createInventoryMovement,
   VALUATION_METHODS,
-} from '../src/domain/inventory/inventoryMovement'
-import { MOVEMENT_TYPES } from '../src/domain/inventory/stockPolicy'
+} from '../src/features/inventory/domain/inventoryMovement'
+import { MOVEMENT_TYPES } from '../src/features/inventory/domain/stockPolicy'
 
 describe('inventory movement domain', () => {
   it('derives unit cost from total purchase cost and received quantity', () => {

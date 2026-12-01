@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createGetInventoryOverview } from '../src/application/use-cases/getInventoryOverview'
-import { createSetInventoryMinimumStock } from '../src/application/use-cases/setInventoryMinimumStock'
+import { createGetInventoryOverview } from '../src/features/inventory/application/use-cases/getInventoryOverview'
+import { createSetInventoryMinimumStock } from '../src/features/inventory/application/use-cases/setInventoryMinimumStock'
 
 describe('inventory query and settings use cases', () => {
   it('combines products, recent movements, and valuation settings', async () => {

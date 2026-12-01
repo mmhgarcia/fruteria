@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
-import { getCatalogProducts, getDashboardSalesReport, getInventoryValuation } from '../app/compositionRoot'
-import { calculateStockAlerts } from '../domain/inventory/stockPolicy'
+import { getCatalogProducts, getDashboardSalesReport } from '../app/compositionRoot'
+import { calculateStockAlerts } from '../features/inventory'
 import { calcularRango, rangoAIntervalo } from '../utils/dateRange'
 import { formatCurrency } from '../utils/format'
 import './DashboardModal.css'
@@ -15,7 +15,14 @@ function formatQty(n, um) {
 
 const MEDALLAS = ['🥇', '🥈', '🥉']
 
-export default function DashboardModal({ onClose, ramoId, companyName, mostrarAlInicio, onToggleInicio }) {
+export default function DashboardModal({
+  onClose,
+  ramoId,
+  companyName,
+  mostrarAlInicio,
+  onToggleInicio,
+  getInventoryValuation,
+}) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createGetInventoryValuation } from '../src/application/use-cases/getInventoryValuation'
-import { VALUATION_METHODS } from '../src/domain/inventory/inventoryMovement'
+import { createGetInventoryValuation } from '../src/features/inventory/application/use-cases/getInventoryValuation'
+import { VALUATION_METHODS } from '../src/features/inventory/domain/inventoryMovement'
 
 describe('getInventoryValuation use case', () => {
   it('uses supplied products and reads the active valuation method', async () => {
