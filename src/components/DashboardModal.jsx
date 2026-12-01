@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { getProducts, getSalesByDateRange } from '../utils/db'
 import { getDashboardData } from '../utils/dashboard'
+import { getInventoryValuation } from '../app/compositionRoot'
 import { calcularRango, rangoAIntervalo } from '../utils/dateRange'
 import { formatCurrency } from '../utils/format'
 import './DashboardModal.css'
@@ -30,8 +31,9 @@ export default function DashboardModal({ onClose, ramoId, companyName, mostrarAl
         getProducts(),
         getSalesByDateRange(start, end),
       ])
+      const inventoryValuation = await getInventoryValuation({ products, ramoId })
       if (!cancelled) {
-        setData(getDashboardData(products, sales, ramoId))
+        setData(getDashboardData(products, sales, ramoId, inventoryValuation))
         setLoading(false)
       }
     }

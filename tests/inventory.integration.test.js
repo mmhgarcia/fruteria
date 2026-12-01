@@ -12,6 +12,11 @@ vi.mock('../src/utils/logService', () => ({
 }))
 
 import { descontarStockVenta, registrarMovimiento, MOVEMENT_TYPES } from '../src/utils/inventory'
+import {
+  getInventoryOverview,
+  registerInventoryMovement,
+  setInventoryMinimumStock,
+} from '../src/app/compositionRoot'
 import { DB_VERSION } from '../src/utils/db'
 
 const store = (db, name) => db.transaction(name, 'readwrite').objectStore(name)
@@ -55,6 +60,14 @@ function getProducts(db) {
 function getMovimientos(db) {
   return new Promise((resolve, reject) => {
     const req = db.transaction('stock_movements', 'readonly').objectStore('stock_movements').getAll()
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+}
+
+function addMovement(db, movement) {
+  return new Promise((resolve, reject) => {
+    const req = store(db, 'stock_movements').add(movement)
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error)
   })
@@ -145,6 +158,59 @@ describe('registrarMovimiento (ajuste a la baja)', () => {
     expect(res.movement.cantidad).toBe(4)
   })
 
+  it('registra una entrada y actualiza stock, costo promedio e historial', async () => {
+    db = await openTestDB()
+    await putProduct(db, { id: 1, name: 'Manzana', stock: 4, costoPromedio: 2 })
+
+    const res = await registrarMovimiento({
+      productId: 1,
+      tipo: MOVEMENT_TYPES.ENTRADA,
+      cantidad: 3,
+      costoUnitario: 5,
+      motivo: 'Compra',
+    })
+
+    const products = await getProducts(db)
+    expect(products.find((p) => p.id === 1)).toMatchObject({
+      stock: 7,
+      costoPromedio: expect.closeTo(23 / 7),
+    })
+    const movimientos = await getMovimientos(db)
+    expect(movimientos).toHaveLength(1)
+    expect(movimientos[0]).toMatchObject({
+      tipo: 'entrada',
+      cantidad: 3,
+      stockAnterior: 4,
+      stockNuevo: 7,
+      costoUnitario: 5,
+    })
+    expect(res.product.stock).toBe(7)
+  })
+
+  it('deriva el costo unitario a partir del costo total de la compra', async () => {
+    db = await openTestDB()
+    await putProduct(db, { id: 1, name: 'Manzana', stock: 4, costoPromedio: 2 })
+
+    await registerInventoryMovement({
+      productId: 1,
+      tipo: MOVEMENT_TYPES.ENTRADA,
+      cantidad: 3,
+      costoTotal: 6,
+      motivo: 'Compra',
+    })
+
+    const products = await getProducts(db)
+    expect(products.find((p) => p.id === 1)).toMatchObject({
+      stock: 7,
+      costoPromedio: 2,
+    })
+    const movimientos = await getMovimientos(db)
+    expect(movimientos[0]).toMatchObject({
+      cantidad: 3,
+      costoUnitario: 2,
+    })
+  })
+
   it('rechaza un ajuste con cantidad 0', async () => {
     db = await openTestDB()
     await putProduct(db, { id: 1, name: 'Manzana', stock: 10 })
@@ -159,5 +225,44 @@ describe('registrarMovimiento (ajuste a la baja)', () => {
       .rejects.toThrow(/cantidad/)
     await expect(registrarMovimiento({ productId: 1, tipo: MOVEMENT_TYPES.ENTRADA, cantidad: -2 }))
       .rejects.toThrow(/cantidad/)
+  })
+})
+
+describe('consultas y configuración de inventario', () => {
+  let db
+
+  beforeEach(async () => {
+    db = await openTestDB()
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(['products', 'stock_movements'], 'readwrite')
+      tx.objectStore('products').clear()
+      tx.objectStore('stock_movements').clear()
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+      tx.onabort = () => reject(tx.error)
+    })
+  })
+
+  it('returns products and the newest movements up to the requested limit', async () => {
+    await putProduct(db, { id: 1, name: 'Manzana', stock: 5 })
+    await addMovement(db, { productId: 1, tipo: 'entrada', timestamp: '2026-01-01T10:00:00.000Z' })
+    await addMovement(db, { productId: 1, tipo: 'merma', timestamp: '2026-01-02T10:00:00.000Z' })
+
+    const overview = await getInventoryOverview({ movementLimit: 1 })
+
+    expect(overview.products).toMatchObject([{ id: 1, name: 'Manzana', stock: 5 }])
+    expect(overview.recentMovements).toHaveLength(1)
+    expect(overview.recentMovements[0].tipo).toBe('merma')
+  })
+
+  it('updates or clears a product stock minimum without creating a movement', async () => {
+    await putProduct(db, { id: 1, name: 'Manzana', stock: 5, stockMin: 2 })
+
+    await setInventoryMinimumStock(1, 4)
+    expect((await getProducts(db)).find((product) => product.id === 1).stockMin).toBe(4)
+
+    await setInventoryMinimumStock(1, null)
+    expect((await getProducts(db)).find((product) => product.id === 1).stockMin).toBeNull()
+    expect(await getMovimientos(db)).toHaveLength(0)
   })
 })

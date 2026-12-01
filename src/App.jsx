@@ -1,7 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useLocalStorage } from './hooks/useLocalStorage'
-import { getProducts, seedProducts, updateProduct } from './utils/db'
-import { getCategories, getCategoriesByRamo, seedCategories, updateCategory } from './utils/categories'
 import Header from './components/Header'
 import ProductGrid from './components/ProductGrid'
 import Ticket from './components/Ticket'
@@ -23,7 +21,15 @@ import Categories from './components/Categories'
 import Products from './components/Products'
 import Inventory from './components/Inventory'
 import StockAlertModal from './components/StockAlertModal'
-import { registrarVentaAtomica } from './utils/inventory'
+import {
+  confirmSale,
+  getCatalogProducts,
+  seedCatalogProducts,
+  saveCatalogProduct,
+  getCatalogCategories,
+  seedCatalogCategories,
+  saveCatalogCategory,
+} from './app/compositionRoot'
 import { calcularTotales } from './utils/calcTotals'
 import { computeStockAlerts } from './utils/stockAlerts'
 import { getRamoPorId } from './data/ramos'
@@ -103,7 +109,7 @@ function App() {
   // las alertas sean visibles incluso si el filtro del grid difiere.
   async function refreshStockAlerts() {
     try {
-      const all = await getProducts()
+      const all = await getCatalogProducts()
       const summary = computeStockAlerts(all, settings.ramoId || ramoActivo)
       setStockAlerts(summary)
     } catch (e) {
@@ -216,14 +222,14 @@ function App() {
       const ramoId = ramoIdOverride || ramoActivo
       const ramo = getRamoPorId(ramoId)
       if (ramo && (ramoIdOverride || settings.ramoId)) {
-        await seedProducts(ramo.products)
-        const allP = await getProducts()
+        await seedCatalogProducts(ramo.products)
+        const allP = await getCatalogProducts()
         const desconocidos = allP.filter((p) => !p.ramo || !getRamoPorId(p.ramo))
         for (const p of desconocidos) {
-          await updateProduct({ ...p, ramo: ramo.id })
+          await saveCatalogProduct({ product: { ...p, ramo: ramo.id }, editingId: p.id })
         }
       }
-      const list = await getProducts()
+      const list = await getCatalogProducts()
       setProducts(
         list
           .filter((p) => p.ramo === ramoId)
@@ -242,14 +248,14 @@ function App() {
       const ramoId = ramoIdOverride || ramoActivo
       const ramo = getRamoPorId(ramoId)
       if (ramo && (ramoIdOverride || settings.ramoId)) {
-        await seedCategories(ramo.categories.map((c) => ({ ...c, ramo: ramo.id })))
-        const all = await getCategories()
+        await seedCatalogCategories(ramo.categories.map((c) => ({ ...c, ramo: ramo.id })))
+        const all = await getCatalogCategories()
         const desconocidas = all.filter((c) => !c.ramo || !getRamoPorId(c.ramo))
         for (const c of desconocidas) {
-          await updateCategory({ ...c, ramo: ramo.id })
+          await saveCatalogCategory({ category: { ...c, ramo: ramo.id }, editingId: c.id })
         }
       }
-      const list = await getCategoriesByRamo(ramoId)
+      const list = await getCatalogCategories({ ramoId })
       setCategories(list)
     } catch (error) {
       console.error('Error inicializando categorías:', error)
@@ -332,55 +338,23 @@ function App() {
     if (paymentSubmitting) return
     setPaymentSubmitting(true)
 
-    const sale = {
-      date: new Date().toISOString(),
-      tasa,
-      totalUSD: totals.totalUSD,
-      totalBS: totals.totalBS,
-      pagomovilRef: paymentData.pagomovilRef || '',
-      pagomovilBanco: paymentData.pagomovilBanco || '',
-      pagomovilMonto: paymentData.pagomovilMonto || 0,
-      efectivoBS: paymentData.efectivoBS || 0,
-      puntoCard: paymentData.puntoCard || '',
-      puntoBanco: paymentData.puntoBanco || '',
-      puntoMonto: paymentData.puntoMonto || 0,
-      divisaUSD: paymentData.divisaUSD || 0,
-      totalPagado: paymentData.totalPagado || 0,
-      vuelto: paymentData.vuelto || 0,
-      items: cart.map((item) => ({
-        id: item.id,
-        name: item.name,
-        icon: item.icon,
-        um: item.um,
-        price: item.price,
-        ramo: item.ramo || '',
-        qty: item.qty,
-        totalUSD: item.totalUSD,
-      })),
-    }
-
-    const itemsParaStock = cart.map((item) => ({
-      id: item.id,
-      name: item.name,
-      qty: item.qty,
-    }))
-
     try {
       // Venta + descuento de stock en UNA transacción atómica.
       // Si algo falla, NADA se persiste y el carrito queda intacto.
-      const { saleId, faltantes, alertas } = await registrarVentaAtomica({
-        sale,
-        items: itemsParaStock,
+      const { sale, saleId, faltantes, alertas } = await confirmSale({
+        cart,
+        tasa,
+        paymentData,
       })
 
       // Solo acá (post-oncomplete) tocamos el carrito y mostramos ticket.
-      setLastSale({ ...sale, id: saleId })
+      setLastSale(sale)
       setCart([])
       setPaymentOpen(false)
       setPreviewOpen(true)
 
       // Refrescar productos en memoria (orden alfabético).
-      const updatedProducts = (await getProducts())
+      const updatedProducts = (await getCatalogProducts())
         .filter((p) => p.ramo === ramoActivo)
         .sort((a, b) => a.name.localeCompare(b.name))
       setProducts(updatedProducts)

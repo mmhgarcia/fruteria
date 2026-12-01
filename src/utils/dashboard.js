@@ -1,10 +1,8 @@
 // filepath: src/utils/dashboard.js
-// Cómputo del dashboard: KPIs de hoy, alertas de stock, top productos y
-// valor del inventario. Todo síncrono; sin IO. Reutiliza la lógica de
-// stockAlerts.js e inventory.js (fuente única de verdad).
+// Cómputo del dashboard: KPIs, alertas y top productos. La valoración del
+// inventario llega calculada desde la capa de aplicación.
 
 import { computeStockAlerts } from './stockAlerts'
-import { getInventoryValuation } from './inventory'
 
 /**
  * Agrega las ventas por producto y devuelve los N mejores por monto USD.
@@ -44,14 +42,15 @@ export function computeTopProducts(sales, limit = 5) {
  * @param {Array} products Lista de productos (de getProducts()).
  * @param {Array} sales    Ventas del día (de getSalesByDateRange()).
  * @param {string} [ramoId]
+ * @param {object} inventoryValuation Valor del inventario calculado por aplicación.
  * @returns {{
  *   kpis: { ventasUSD: number, ventasBS: number, tickets: number, ticketPromedio: number },
  *   alerts: ReturnType<typeof computeStockAlerts>,
- *   inventory: ReturnType<typeof getInventoryValuation>,
+ *   inventory: object,
  *   top: ReturnType<typeof computeTopProducts>,
  * }}
  */
-export function getDashboardData(products, sales, ramoId) {
+export function getDashboardData(products, sales, ramoId, inventoryValuation) {
   const ventasUSD = (sales || []).reduce((sum, s) => sum + (s.totalUSD || 0), 0)
   const ventasBS = (sales || []).reduce((sum, s) => sum + (s.totalBS || 0), 0)
   const tickets = (sales || []).length
@@ -64,7 +63,7 @@ export function getDashboardData(products, sales, ramoId) {
       ticketPromedio: tickets > 0 ? ventasUSD / tickets : 0,
     },
     alerts: computeStockAlerts(products, ramoId),
-    inventory: getInventoryValuation(products, ramoId),
+    inventory: inventoryValuation,
     top: computeTopProducts(sales, 5),
   }
 }

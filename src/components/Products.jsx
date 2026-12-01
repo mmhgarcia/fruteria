@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
-import { getProducts, addProduct, updateProduct, deleteProduct, seedProducts } from '../utils/db'
-import { getCategories } from '../utils/categories'
+import {
+  getCatalogProducts,
+  saveCatalogProduct,
+  deleteCatalogProduct,
+  seedCatalogProducts,
+  getCatalogCategories,
+} from '../app/compositionRoot'
 import { defaultProducts } from '../data/products'
 import { getRamoPorId } from '../data/ramos'
 import { formatCurrency } from '../utils/format'
@@ -52,7 +57,7 @@ export default function Products({ onClose, ramoId, tasa }) {
 
   async function loadProducts() {
     try {
-      const list = await getProducts()
+      const list = await getCatalogProducts({ ramoId })
       setProducts(
         list
           .filter((p) => p.ramo === ramoId)
@@ -67,7 +72,7 @@ export default function Products({ onClose, ramoId, tasa }) {
 
   async function loadCategories() {
     try {
-      const list = await getCategories()
+      const list = await getCatalogCategories({ ramoId })
       setCategories(
         list
           .filter((c) => c.ramo === ramoId)
@@ -109,9 +114,9 @@ export default function Products({ onClose, ramoId, tasa }) {
 
     try {
       if (editingId) {
-        await updateProduct({ ...product, id: editingId })
+        await saveCatalogProduct({ product, editingId })
       } else {
-        await addProduct(product)
+        await saveCatalogProduct({ product })
       }
       await loadProducts()
       setForm(emptyForm())
@@ -142,7 +147,7 @@ export default function Products({ onClose, ramoId, tasa }) {
   const handleDelete = async (id) => {
     if (!confirm('¿Eliminar este producto?')) return
     try {
-      await deleteProduct(id)
+      await deleteCatalogProduct(id)
       await loadProducts()
     } catch (error) {
       alert('Error al eliminar producto: ' + error.message)
@@ -166,9 +171,9 @@ export default function Products({ onClose, ramoId, tasa }) {
     if (!confirm('¿Importar productos de ejemplo? Esto solo añade los que no existen.')) return
     setLoading(true)
     try {
-      const before = await getProducts()
-      const result = await seedProducts(defaultProducts)
-      const after = await getProducts()
+      const before = await getCatalogProducts({ ramoId })
+      await seedCatalogProducts(defaultProducts)
+      const after = await getCatalogProducts({ ramoId })
       setProducts(after.sort((a, b) => a.name.localeCompare(b.name)))
       const added = after.length - before.length
       const message = added === 0

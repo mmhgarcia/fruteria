@@ -11,6 +11,24 @@
 import { addLog, LOG_TYPES } from './logService.js'
 import { clasificarStock } from './stockAlerts.js'
 import { openDB } from './db.js'
+import { MOVEMENT_TYPES } from '../domain/inventory/stockPolicy.js'
+import { registrarVentaAtomica as persistSaleAtomically } from '../adapters/persistence/indexeddb/indexedDbSalesRepository.js'
+import {
+  VALUATION_METHODS,
+  VALUATION_LABELS,
+  calcularCostoEntrada,
+} from '../domain/inventory/inventoryMovement.js'
+import { calculateInventoryValuation } from '../domain/inventory/inventoryValuation.js'
+import { getStoredValuationMethod } from '../adapters/storage/localStorage/inventorySettingsRepository.js'
+import { registerInventoryMovement as registerInventoryMovementUseCase } from '../app/compositionRoot.js'
+
+export {
+  MOVEMENT_TYPES,
+  VALUATION_METHODS,
+  VALUATION_LABELS,
+  calcularCostoEntrada,
+}
+export const getValuationMethod = getStoredValuationMethod
 
 const PRODUCTS_STORE = 'products'
 const MOVEMENTS_STORE = 'stock_movements'
@@ -22,93 +40,6 @@ const MOVEMENTS_STORE = 'stock_movements'
  *  - 'ajuste':  corrección manual por conteo físico, suma o resta.
  *  - 'venta':   descuento automático al confirmar una venta.
  */
-export const MOVEMENT_TYPES = Object.freeze({
-  ENTRADA: 'entrada',
-  MERMA: 'merma',
-  AJUSTE: 'ajuste',
-  VENTA: 'venta',
-})
-
-/**
- * Métodos de valoración de inventario soportados.
- * Configurables desde Configuración del Sistema → Inventario.
- * Por defecto se usa WEIGHTED_AVG (promedio ponderado) para mantener
- * compatibilidad con productos existentes.
- */
-export const VALUATION_METHODS = Object.freeze({
-  WEIGHTED_AVG:  'WEIGHTED_AVG',  // Promedio ponderado (NIIF / VEN-NIF, estándar).
-  LAST_COST:     'LAST_COST',     // Último costo de compra registrado.
-  MAX_LAST_AVG:  'MAX_LAST_AVG',  // El mayor entre último costo y promedio ponderado.
-})
-
-export const VALUATION_LABELS = Object.freeze({
-  WEIGHTED_AVG:  { label: 'Promedio Ponderado',  short: 'Costo prom.',  hint: 'Suaviza las variaciones de precio (estándar contable).' },
-  LAST_COST:     { label: 'Último costo',        short: 'Último costo', hint: 'Refleja el precio de la compra más reciente.' },
-  MAX_LAST_AVG:  { label: 'El más alto (último vs promedio)', short: 'Costo máx.', hint: 'Conservador: nunca acepta un costo inferior al anterior.' },
-})
-
-const SETTINGS_KEY = 'fruteria-settings'
-
-/**
- * Lee el método de valoración activo desde localStorage.
- * Si no existe o es inválido, devuelve WEIGHTED_AVG (default seguro).
- */
-export function getValuationMethod() {
-  try {
-    const raw = localStorage.getItem(SETTINGS_KEY)
-    if (!raw) return VALUATION_METHODS.WEIGHTED_AVG
-    const settings = JSON.parse(raw)
-    const method = settings.valuationMethod
-    if (method && Object.values(VALUATION_METHODS).includes(method)) {
-      return method
-    }
-  } catch (_) {
-    // localStorage inaccesible o JSON inválido → default seguro.
-  }
-  return VALUATION_METHODS.WEIGHTED_AVG
-}
-
-/**
- * Calcula el costo unitario del producto después de una entrada,
- * aplicando el método de valoración configurado.
- *
- * @param {number|null} costoAnterior   Costo promedio actual (puede ser null).
- * @param {number}      stockPrevio     Stock antes de la entrada.
- * @param {number}      cantidadEntrada Cantidad ingresada en este movimiento.
- * @param {number}      costoUnitario   Costo unitario de la nueva compra.
- * @param {string}      method          Método de valoración (VALUATION_METHODS).
- * @returns {number} Nuevo costo unitario por unidad.
- */
-export function calcularCostoEntrada(costoAnterior, stockPrevio, cantidadEntrada, costoUnitario, method) {
-  const stockFinal = stockPrevio + cantidadEntrada
-  if (stockFinal <= 0) return costoUnitario
-
-  if (method === VALUATION_METHODS.LAST_COST) {
-    return costoUnitario
-  }
-
-  const promedioPonderado = (stockPrevio > 0 && typeof costoAnterior === 'number')
-    ? ((costoAnterior * stockPrevio) + (costoUnitario * cantidadEntrada)) / stockFinal
-    : costoUnitario
-
-  if (method === VALUATION_METHODS.MAX_LAST_AVG) {
-    return Math.max(costoUnitario, promedioPonderado)
-  }
-
-  // WEIGHTED_AVG (default).
-  return promedioPonderado
-}
-
-function nextStock(stockActual, tipo, cantidad) {
-  // Productos sin stock definido (null) arrancan en 0 al primer movimiento.
-  const base = typeof stockActual === 'number' ? stockActual : 0
-  if (tipo === MOVEMENT_TYPES.ENTRADA) return base + cantidad
-  if (tipo === MOVEMENT_TYPES.MERMA) return Math.max(0, base - cantidad)
-  if (tipo === MOVEMENT_TYPES.AJUSTE) return Math.max(0, base + cantidad)
-  if (tipo === MOVEMENT_TYPES.VENTA) return Math.max(0, base - cantidad)
-  return base
-}
-
 /**
  * Registra una venta y descuenta stock de los items en UNA transacción atómica.
  *
@@ -128,108 +59,8 @@ function nextStock(stockActual, tipo, cantidad) {
  * @param {Array<{id:number, name?:string, qty:number}>} params.items
  * @returns {Promise<{saleId:number, descontados:Array, faltantes:Array, alertas:Array}>}
  */
-export async function registrarVentaAtomica({ sale, items }) {
-  if (!sale) throw new Error('registrarVentaAtomica: sale requerida')
-  if (!Array.isArray(items)) throw new Error('registrarVentaAtomica: items debe ser array')
-
-  const db = await openDB()
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(
-      ['sales', 'products', 'stock_movements'],
-      'readwrite'
-    )
-    const salesStore = tx.objectStore('sales')
-    const productsStore = tx.objectStore('products')
-    const movementsStore = tx.objectStore('stock_movements')
-
-    const descontados = []
-    const faltantes = []
-    const alertas = []
-    let saleId = null
-    let settled = false
-
-    // (1) Insertar la venta
-    const saleReq = salesStore.add(sale)
-    saleReq.onsuccess = () => { saleId = saleReq.result }
-    saleReq.onerror = () => reject(saleReq.error)
-
-    // (2) Por cada item: descuento de stock + movimiento
-    items.forEach((item) => {
-      const getReq = productsStore.get(item.id)
-      getReq.onsuccess = () => {
-        const product = getReq.result
-        if (!product) {
-          faltantes.push({ ...item, motivo: 'producto_no_existe' })
-          return
-        }
-
-        const stockActual = typeof product.stock === 'number' ? product.stock : 0
-        const solicitado = Number(item.qty) || 0
-        const aplicar = Math.min(solicitado, stockActual)
-        const faltante = solicitado - aplicar
-        const stockNuevo = Math.max(0, stockActual - aplicar)
-
-        // Cruce de umbral → alerta consolidada
-        const stockMin = product.stockMin ?? 0
-        const puntoPedido = product.puntoPedido ?? 0
-        const estadoPrevio = clasificarStock({ stock: stockActual, stockMin, puntoPedido })
-        const estadoNuevo = clasificarStock({ stock: stockNuevo, stockMin, puntoPedido })
-        if (['agotado', 'pedir', 'reponer'].includes(estadoNuevo) && estadoNuevo !== estadoPrevio) {
-          alertas.push({
-            id: item.id,
-            name: item.name,
-            icon: product.icon || '',
-            um: product.um || '',
-            stockAnterior: stockActual,
-            stockNuevo,
-            stockMin,
-            estado: estadoNuevo,
-          })
-        }
-
-        const updated = { ...product, stock: stockNuevo }
-        const putReq = productsStore.put(updated)
-        putReq.onsuccess = () => {
-          const movement = {
-            productId: item.id,
-            tipo: MOVEMENT_TYPES.VENTA,
-            cantidad: aplicar,
-            stockAnterior: stockActual,
-            stockNuevo,
-            motivo: 'Venta',
-            ref: { saleId },
-            timestamp: new Date().toISOString(),
-          }
-          const addReq = movementsStore.add(movement)
-          addReq.onsuccess = () => {
-            descontados.push({ ...item, stockAnterior: stockActual, stockNuevo })
-            if (faltante > 0) {
-              faltantes.push({ ...item, faltante })
-            }
-          }
-          addReq.onerror = () => reject(addReq.error)
-        }
-        putReq.onerror = () => reject(putReq.error)
-      }
-      getReq.onerror = () => reject(getReq.error)
-    })
-
-    tx.oncomplete = () => {
-      if (settled) return
-      settled = true
-      resolve({ saleId, descontados, faltantes, alertas })
-    }
-    tx.onerror = () => {
-      if (settled) return
-      settled = true
-      reject(tx.error)
-    }
-    tx.onabort = () => {
-      if (settled) return
-      settled = true
-      reject(tx.error)
-    }
-  })
+export function registrarVentaAtomica(params) {
+  return persistSaleAtomically(params)
 }
 
 /**
@@ -246,78 +77,15 @@ export async function registrarVentaAtomica({ sale, items }) {
  * @param {object} [params.ref]  Referencia externa opcional (ej. { saleId }).
  * @returns {Promise<{ movement: object, product: object }>}
  */
-export async function registrarMovimiento({ productId, tipo, cantidad, motivo = '', costoUnitario = null, ref = null }) {
-  if (!productId) throw new Error('registrarMovimiento: productId requerido')
-  cantidad = Number(cantidad)
-  if (!Number.isFinite(cantidad) || cantidad === 0) throw new Error('registrarMovimiento: cantidad inválida')
-  if (tipo !== MOVEMENT_TYPES.AJUSTE && cantidad < 0) throw new Error('registrarMovimiento: cantidad debe ser > 0')
-  if (!Object.values(MOVEMENT_TYPES).includes(tipo)) {
-    throw new Error(`registrarMovimiento: tipo inválido "${tipo}"`)
-  }
-
-  const db = await openDB()
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction([PRODUCTS_STORE, MOVEMENTS_STORE], 'readwrite')
-    const productsStore = tx.objectStore(PRODUCTS_STORE)
-    const movementsStore = tx.objectStore(MOVEMENTS_STORE)
-
-    let resultProduct = null
-    let stockAnterior = null
-
-    const getReq = productsStore.get(productId)
-    getReq.onsuccess = () => {
-      const product = getReq.result
-      if (!product) {
-        reject(new Error(`Producto ${productId} no encontrado`))
-        return
-      }
-      stockAnterior = typeof product.stock === 'number' ? product.stock : 0
-      const stockNuevo = nextStock(product.stock, tipo, cantidad)
-
-      // Recalcular costo unitario en entradas, según método configurado.
-      let costoPromedio = product.costoPromedio ?? null
-      if (tipo === MOVEMENT_TYPES.ENTRADA && typeof costoUnitario === 'number' && costoUnitario >= 0) {
-        const method = getValuationMethod()
-        costoPromedio = calcularCostoEntrada(
-          product.costoPromedio,
-          stockAnterior,
-          cantidad,
-          costoUnitario,
-          method,
-        )
-      }
-
-      const updated = {
-        ...product,
-        stock: stockNuevo,
-        costoPromedio,
-      }
-      const putReq = productsStore.put(updated)
-      putReq.onsuccess = () => {
-        resultProduct = updated
-        const movement = {
-          productId,
-          tipo,
-          cantidad,
-          stockAnterior: stockAnterior,
-          stockNuevo,
-          motivo,
-          costoUnitario: tipo === MOVEMENT_TYPES.ENTRADA ? costoUnitario : null,
-          ref,
-          timestamp: new Date().toISOString(),
-        }
-        const addReq = movementsStore.add(movement)
-        addReq.onsuccess = () => {
-          resolve({ movement: { ...movement, id: addReq.result }, product: resultProduct })
-        }
-        addReq.onerror = () => reject(addReq.error)
-      }
-      putReq.onerror = () => reject(putReq.error)
-    }
-    getReq.onerror = () => reject(getReq.error)
-
-    tx.onerror = () => reject(tx.error)
-    tx.onabort = () => reject(tx.error)
+export function registrarMovimiento(params) {
+  const { costoUnitario, cantidad, ...movementParams } = params
+  const costoTotal = costoUnitario == null
+    ? null
+    : Number(costoUnitario) * Number(cantidad)
+  return registerInventoryMovementUseCase({
+    ...movementParams,
+    cantidad,
+    costoTotal,
   })
 }
 
@@ -521,56 +289,10 @@ export async function setStockMinimo(productId, stockMin) {
  */
 export function getInventoryValuation(products, ramoId) {
   const method = getValuationMethod()
-  const methodLabel = VALUATION_LABELS[method]?.label ?? method
-
-  const conStock = products.filter((p) => {
-    if (typeof p.stock !== 'number' || p.stock <= 0) return false
-    if (ramoId && p.ramo && p.ramo !== ramoId) return false
-    return true
-  })
-
-  const gruposMap = new Map()
-  let totalGeneral = 0
-  let sinCostoCount = 0
-  let totalItems = 0
-
-  for (const p of conStock) {
-    const tieneCosto = typeof p.costoPromedio === 'number'
-    if (!tieneCosto) sinCostoCount++
-    const costoUnitario = tieneCosto ? p.costoPromedio : 0
-    const valor = p.stock * costoUnitario
-    const grupo = p.group && String(p.group).trim() ? String(p.group) : 'Sin categoría'
-
-    if (!gruposMap.has(grupo)) {
-      gruposMap.set(grupo, { name: grupo, items: [], subtotal: 0 })
-    }
-    const entry = gruposMap.get(grupo)
-    entry.items.push({
-      id: p.id,
-      name: p.name,
-      icon: p.icon || '',
-      stock: p.stock,
-      um: p.um || '',
-      costoUnitario,
-      valor,
-      tieneCosto,
-    })
-    entry.subtotal += valor
-    totalGeneral += valor
-    totalItems++
-  }
-
-  const categories = Array.from(gruposMap.values())
-    .sort((a, b) => a.name.localeCompare(b.name))
-
-  return {
+  return calculateInventoryValuation({
+    products,
+    ramoId,
     method,
-    methodLabel,
     generatedAt: new Date().toISOString(),
-    categories,
-    totalGeneral,
-    sinCostoCount,
-    totalProductos: conStock.length,
-    totalItems,
-  }
+  })
 }

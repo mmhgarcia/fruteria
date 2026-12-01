@@ -1,5 +1,11 @@
 import { useEffect, useState, useRef } from 'react'
-import { getCategories, addCategory, updateCategory, deleteCategory, seedCategories } from '../utils/categories'
+import {
+  getCatalogCategories,
+  saveCatalogCategory,
+  deleteCatalogCategory,
+  reorderCatalogCategories,
+  seedCatalogCategories,
+} from '../app/compositionRoot'
 import { getRamoPorId } from '../data/ramos'
 import './Products.css'
 
@@ -32,7 +38,7 @@ export default function Categories({ onClose, ramoId }) {
       setLoading(true)
       const ramo = getRamoPorId(ramoId)
       if (ramo) {
-        await seedCategories(ramo.categories.map((c) => ({ ...c, ramo: ramo.id })))
+        await seedCatalogCategories(ramo.categories.map((c) => ({ ...c, ramo: ramo.id })))
       }
       await loadCategories(ramoId)
     } catch (error) {
@@ -44,10 +50,9 @@ export default function Categories({ onClose, ramoId }) {
 
   async function loadCategories(filtroRamo = ramoId) {
     try {
-      const list = await getCategories()
-      const filtered = list.filter((c) => c.ramo === filtroRamo)
+      const list = await getCatalogCategories({ ramoId: filtroRamo })
       setCategories(
-        filtered.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.name.localeCompare(b.name))
+        list.sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.name.localeCompare(b.name))
       )
     } catch (error) {
       alert('Error al cargar categorías: ' + error.message)
@@ -79,15 +84,9 @@ export default function Categories({ onClose, ramoId }) {
     try {
       if (editingId) {
         category.order = Number(form.order) || 0
-        await updateCategory({ ...category, id: editingId })
+        await saveCatalogCategory({ category, editingId })
       } else {
-        const existing = await getCategories()
-        if (existing.some((c) => c.id === category.id)) {
-          alert('Ya existe una categoría con ese identificador.')
-          return
-        }
-        category.order = existing.filter((c) => c.ramo === ramoId).length + 1
-        await addCategory(category)
+        await saveCatalogCategory({ category })
       }
       await loadCategories()
       setForm(EMPTY_CATEGORY)
@@ -192,9 +191,7 @@ export default function Categories({ onClose, ramoId }) {
     reordered.splice(toIdx, 0, moved)
     const withOrder = reordered.map((cat, i) => ({ ...cat, order: i + 1 }))
     try {
-      for (const cat of withOrder) {
-        await updateCategory(cat)
-      }
+      await reorderCatalogCategories(withOrder)
       setCategories(withOrder)
     } catch (error) {
       alert('Error al reordenar: ' + error.message)
@@ -225,7 +222,7 @@ export default function Categories({ onClose, ramoId }) {
   const handleDelete = async (id) => {
     if (!confirm('¿Eliminar esta categoría?')) return
     try {
-      await deleteCategory(id)
+      await deleteCatalogCategory(id)
       await loadCategories()
     } catch (error) {
       alert('Error al eliminar categoría: ' + error.message)

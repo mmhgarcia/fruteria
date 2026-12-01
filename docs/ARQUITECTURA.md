@@ -9,11 +9,11 @@
 
 - **Tipo:** PWA offline-first empaquetada con **Capacitor** (Android/iOS).
 - **UI:** React 18 + Vite 5 + JSX.
-- **Persistencia:** **IndexedDB nativo** (DB `fruteria-db` v7) + **localStorage** para estado efímero.
+- **Persistencia:** **IndexedDB nativo** (DB `fruteria-db` v8) + **localStorage** para estado efímero.
 - **Backend:** Ninguno. Todo el procesamiento es client-side.
 - **Dashboard:** Resumen del día al iniciar la app (configurable), con KPIs, alertas de stock, valor de inventario y top productos.
 - **Reportes:** Exportación PDF con `jsPDF` + `jspdf-autotable`.
-- **Estructura por capas:** `components/` (UI) → `utils/`/`data/` (datos y servicios) → `features/` (módulos autocontenidos).
+- **Arquitectura en transición:** componentes React → casos de uso → puertos/adaptadores. Las funcionalidades aún no migradas conservan el acceso previo mediante `utils/` y `features/`.
 
 ---
 
@@ -84,7 +84,7 @@
 | Archivo | Función | Stores IndexedDB |
 |---------|---------|------------------|
 | [db.js](../src/utils/db.js) | CRUD principal IndexedDB. Conexión, `seedProducts`, ventas. | `products`, `sales` |
-| [inventory.js](../src/utils/inventory.js) | Movimientos de stock, descuento por venta, historial. Transaccional con `products` y `stock_movements`. | `products`, `stock_movements` |
+| [inventory.js](../src/utils/inventory.js) | Fachadas de compatibilidad para ventas y operaciones heredadas; reportes de valoración. | `products`, `stock_movements` |
 | [stockAlerts.js](../src/utils/stockAlerts.js) | Cómputo de resumen de stock (agotados, bajos, sin definir) para el badge del Header. | — |
 | [dashboard.js](../src/utils/dashboard.js) | `getDashboardData` → KPI del día, alertas de stock, valor de inventario y top productos por ingresos. Reutiliza `stockAlerts.js` y `inventory.js`. | — |
 | [dateRange.js](../src/utils/dateRange.js) | `calcularRango` (presets Hoy/Semana/Mes) y `rangoAIntervalo` para reportes. | — |
@@ -98,6 +98,32 @@
 | [hash.js](../src/utils/hash.js) | `hashPin` → SHA-256 (64 chars hex). PIN nunca en texto plano. | — |
 | [session.js](../src/utils/session.js) | Sesión con expiración por tiempo (`crearSesion`, `estaDesbloqueado`, `bloquearSesion`). | — |
 | [pdfExport.js](../src/utils/pdfExport.js) | Generación de PDFs con `jsPDF` + `jspdf-autotable`. | — |
+
+### Arquitectura hexagonal (migración inicial)
+
+| Archivo | Función |
+|---------|---------|
+| [app/compositionRoot.js](../src/app/compositionRoot.js) | Conecta los casos de uso con sus adaptadores concretos. |
+| [domain/sales/](../src/domain/sales) | Totales y creación pura de la fotografía de venta. |
+| [domain/inventory/stockPolicy.js](../src/domain/inventory/stockPolicy.js) | Clasificación de stock y reglas puras asociadas. |
+| [domain/inventory/inventoryMovement.js](../src/domain/inventory/inventoryMovement.js) | Reglas de movimientos, stock resultante y valoración de costos. |
+| [domain/inventory/inventoryValuation.js](../src/domain/inventory/inventoryValuation.js) | Cálculo puro del inventario valorizado, agrupación por categoría y filtro por ramo. |
+| [application/ports/salesRepository.js](../src/application/ports/salesRepository.js) | Contrato del puerto de persistencia de ventas. |
+| [application/ports/inventoryRepository.js](../src/application/ports/inventoryRepository.js) | Contrato del puerto de movimientos de inventario. |
+| [application/ports/inventorySettingsRepository.js](../src/application/ports/inventorySettingsRepository.js) | Contrato para consultar la política de valoración activa. |
+| [application/use-cases/confirmSale.js](../src/application/use-cases/confirmSale.js) | Construye la venta con el dominio y coordina su confirmación. |
+| [application/use-cases/registerInventoryMovement.js](../src/application/use-cases/registerInventoryMovement.js) | Valida y coordina entradas, mermas y ajustes; deriva el costo unitario del costo total de compra. |
+| [application/use-cases/getInventoryOverview.js](../src/application/use-cases/getInventoryOverview.js) | Consulta productos, historial reciente y método de valoración para la pantalla de inventario. |
+| [application/use-cases/setInventoryMinimumStock.js](../src/application/use-cases/setInventoryMinimumStock.js) | Valida y actualiza el stock mínimo de un producto. |
+| [application/use-cases/getInventoryValuation.js](../src/application/use-cases/getInventoryValuation.js) | Obtiene productos y política de valoración y construye el reporte. |
+| [adapters/persistence/indexeddb/indexedDbSalesRepository.js](../src/adapters/persistence/indexeddb/indexedDbSalesRepository.js) | Implementa la transacción atómica de venta, stock y movimientos en IndexedDB. |
+| [adapters/persistence/indexeddb/indexedDbInventoryRepository.js](../src/adapters/persistence/indexeddb/indexedDbInventoryRepository.js) | Consulta productos/historial y persiste movimientos y stock mínimo en IndexedDB. |
+| [adapters/storage/localStorage/inventorySettingsRepository.js](../src/adapters/storage/localStorage/inventorySettingsRepository.js) | Lee la política de valoración desde la configuración local. |
+| [utils/inventory.js](../src/utils/inventory.js) | Conserva fachadas de compatibilidad para consumidores aún no migrados. |
+| [adapters/persistence/indexeddb/indexedDbCatalogRepository.js](../src/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) | Implementa CRUD de productos, categorías y ramos en IndexedDB. |
+| [application/use-cases/catalogProducts.js](../src/application/use-cases/catalogProducts.js) | Casos de uso de consulta, alta, edición, eliminación y semillas de productos. |
+| [application/use-cases/catalogCategories.js](../src/application/use-cases/catalogCategories.js) | Casos de uso de categorías y reordenamiento. |
+| [application/use-cases/catalogRamos.js](../src/application/use-cases/catalogRamos.js) | Casos de uso de consulta y CRUD de ramos comerciales. |
 
 ---
 
@@ -130,7 +156,7 @@
 
 ---
 
-## 🗄️ Modelo de Datos (IndexedDB `fruteria-db` v7)
+## 🗄️ Modelo de Datos (IndexedDB `fruteria-db` v8)
 
 | Store | Propósito | CRUD desde |
 |-------|-----------|-----------|

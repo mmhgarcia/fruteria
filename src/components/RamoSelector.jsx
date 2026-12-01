@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { getRamos } from '../utils/ramos'
+import { getCatalogRamos } from '../app/compositionRoot'
 
 /**
  * Componente reutilizable para seleccionar un Ramo Comercial.
@@ -28,7 +28,7 @@ export default function RamoSelector({
     if (ramosProp) {
       setRamosLocal(ramosProp)
     } else {
-      getRamos()
+      getCatalogRamos()
         .then((list) =>
           setRamosLocal(
             list.sort((a, b) => a.name.localeCompare(b.name))

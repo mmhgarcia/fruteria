@@ -10,6 +10,9 @@
 // Los umbrales se normalizan con max/min para que el pedido de ingreso
 // (mínimo / punto de pedido) no rompa el semáforo.
 
+import { clasificarStock } from '../domain/inventory/stockPolicy'
+export { clasificarStock }
+
 /**
  * @typedef {Object} StockAlertSummary
  * @property {number} agotados   Cantidad de productos con stock === 0.
@@ -18,40 +21,6 @@
  * @property {number} total      Total de productos evaluados.
  * @property {Array} items       Productos con alerta (agotado o pedir).
  */
-
-/**
- * Clasifica un producto individual según el semáforo de stock.
- * Devuelve una de: 'ok' | 'pedir' | 'reponer' | 'agotado' | 'sin_definir'.
- *
- * Con ambos umbrales definidos:
- *   - 'ok'       si stock > max(min, pp)
- *   - 'pedir'    si min < stock <= max(...)   (ámbar)
- *   - 'reponer'  si 0 < stock <= min          (naranja)
- * Con solo punto de pedido: 'ok' / 'pedir'. Con solo mínimo: 'ok' / 'reponer'.
- * @param {{stock: number|null, stockMin?: number|null, puntoPedido?: number|null}} product
- */
-export function clasificarStock(product) {
-  if (product.stock == null) return 'sin_definir'
-  if (product.stock === 0) return 'agotado'
-
-  const min = typeof product.stockMin === 'number' && product.stockMin > 0 ? product.stockMin : null
-  const pp = typeof product.puntoPedido === 'number' && product.puntoPedido > 0 ? product.puntoPedido : null
-
-  if (min != null && pp != null) {
-    const bajo = Math.min(min, pp)
-    const alto = Math.max(min, pp)
-    if (product.stock > alto) return 'ok'
-    if (product.stock > bajo) return 'pedir'
-    return 'reponer'
-  }
-  if (pp != null) {
-    return product.stock > pp ? 'ok' : 'pedir'
-  }
-  if (min != null) {
-    return product.stock > min ? 'ok' : 'reponer'
-  }
-  return 'ok'
-}
 
 /**
  * @param {Array} products Lista de productos (típicamente de getProducts()).

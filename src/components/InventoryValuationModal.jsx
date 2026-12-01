@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
-import { getProducts } from '../utils/db'
-import { getInventoryValuation } from '../utils/inventory'
 import { formatCurrency } from '../utils/format'
+import { getInventoryValuation } from '../app/compositionRoot'
 import {
   exportarInventoryValuationPDF,
   compartirInventoryValuationPDF,
@@ -32,9 +31,9 @@ export default function InventoryValuationModal({ onClose, companyName, ramoId }
       setLoading(true)
       setError('')
       try {
-        const products = await getProducts()
+        const report = await getInventoryValuation({ ramoId })
         if (cancelled) return
-        setValuation(getInventoryValuation(products, ramoId))
+        setValuation(report)
       } catch (err) {
         if (!cancelled) setError(err.message || 'Error al cargar inventario')
       } finally {

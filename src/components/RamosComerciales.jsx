@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
-import { getRamos, addRamo, updateRamo, deleteRamo } from '../utils/ramos'
+import {
+  getCatalogRamos,
+  saveCatalogRamo,
+  deleteCatalogRamo,
+} from '../app/compositionRoot'
 import './Products.css'
 
 const EMPTY_RAMO = {
@@ -23,7 +27,7 @@ export default function RamosComerciales({ onClose, onRamoAsignado }) {
   async function loadRamos() {
     try {
       setLoading(true)
-      const list = await getRamos()
+      const list = await getCatalogRamos()
       setRamos(list.sort((a, b) => a.name.localeCompare(b.name)))
     } catch (error) {
       alert('Error al cargar ramos: ' + error.message)
@@ -54,14 +58,9 @@ export default function RamosComerciales({ onClose, onRamoAsignado }) {
 
     try {
       if (editingId) {
-        await updateRamo({ ...ramo, id: editingId })
+        await saveCatalogRamo({ ramo, editingId })
       } else {
-        const existing = await getRamos()
-        if (existing.some((r) => r.id === ramo.id)) {
-          alert('Ya existe un ramo con ese identificador.')
-          return
-        }
-        await addRamo(ramo)
+        await saveCatalogRamo({ ramo })
       }
 
       // Si el check "Asignar a Empresa" está activo, actualiza el ramo asignado;
@@ -97,7 +96,7 @@ export default function RamosComerciales({ onClose, onRamoAsignado }) {
   const handleDelete = async (id) => {
     if (!confirm('¿Eliminar este ramo?')) return
     try {
-      await deleteRamo(id)
+      await deleteCatalogRamo(id)
       await loadRamos()
     } catch (error) {
       alert('Error al eliminar ramo: ' + error.message)

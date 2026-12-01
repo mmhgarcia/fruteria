@@ -1,15 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import './Inventory.css'
-import { getProducts } from '../utils/db'
+import { clasificarStock, MOVEMENT_TYPES } from '../domain/inventory/stockPolicy'
+import { VALUATION_LABELS, VALUATION_METHODS } from '../domain/inventory/inventoryMovement'
 import {
-  registrarMovimiento,
-  getMovimientosRecientes,
-  setStockMinimo,
-  getValuationMethod,
-  VALUATION_LABELS,
-  MOVEMENT_TYPES,
-} from '../utils/inventory'
-import { clasificarStock } from '../utils/stockAlerts'
+  getInventoryOverview,
+  registerInventoryMovement,
+  setInventoryMinimumStock,
+} from '../app/compositionRoot'
 
 const FILTERS = [
   { id: 'todo',    label: 'Todo' },
@@ -128,7 +125,7 @@ function MovementForm({ type, products, onSubmit, onClose }) {
             <input
               type="number"
               step={selected?.um === 'unidad' ? '1' : '0.01'}
-              min="0"
+              min={type === 'ajuste' ? undefined : '0'}
               value={cantidad}
               onChange={(e) => setCantidad(e.target.value)}
               required
@@ -182,18 +179,16 @@ export default function Inventory({ onClose, ramoId }) {
   const [loading, setLoading] = useState(true)
   const [editingMin, setEditingMin] = useState(null)
   const [minInput, setMinInput] = useState('')
-  const [valuation, setValuation] = useState(getValuationMethod)
+  const [valuation, setValuation] = useState(VALUATION_METHODS.WEIGHTED_AVG)
 
   async function refresh() {
-    const [prods, movs] = await Promise.all([
-      getProducts(),
-      getMovimientosRecientes(300),
-    ])
+    const { products: prods, recentMovements: movs, valuationMethod } =
+      await getInventoryOverview({ movementLimit: 300 })
     const list = (ramoId ? prods.filter((p) => !p.ramo || p.ramo === ramoId) : prods)
       .sort((a, b) => a.name.localeCompare(b.name))
     setProducts(list)
     setHistory(movs)
-    setValuation(getValuationMethod())
+    setValuation(valuationMethod)
   }
 
   useEffect(() => {
@@ -244,12 +239,12 @@ export default function Inventory({ onClose, ramoId }) {
       ajuste: MOVEMENT_TYPES.AJUSTE,
     }
     const tipo = tipoMap[type]
-    await registrarMovimiento({
+    await registerInventoryMovement({
       productId,
       tipo,
       cantidad,
       motivo: motivo || (type === 'entrada' ? 'Compra al mayorista' : ''),
-      costoUnitario: type === 'entrada' && costo != null ? Number(costo) : null,
+      costoTotal: type === 'entrada' && costo != null ? Number(costo) : null,
     })
     await refresh()
     setActionType(null)
@@ -258,7 +253,7 @@ export default function Inventory({ onClose, ramoId }) {
   const handleSaveMin = async (productId) => {
     const value = minInput === '' ? null : Number(minInput)
     if (value != null && (Number.isNaN(value) || value < 0)) return
-    await setStockMinimo(productId, value)
+    await setInventoryMinimumStock(productId, value)
     setEditingMin(null)
     setMinInput('')
     await refresh()
