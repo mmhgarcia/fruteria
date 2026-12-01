@@ -10,8 +10,8 @@
 // Los umbrales se normalizan con max/min para que el pedido de ingreso
 // (mínimo / punto de pedido) no rompa el semáforo.
 
-import { clasificarStock } from '../domain/inventory/stockPolicy'
-export { clasificarStock }
+import { calculateStockAlerts, clasificarStock } from '../domain/inventory/stockPolicy'
+export { calculateStockAlerts, clasificarStock }
 
 /**
  * @typedef {Object} StockAlertSummary
@@ -28,27 +28,5 @@ export { clasificarStock }
  * @returns {StockAlertSummary}
  */
 export function computeStockAlerts(products, ramoId) {
-  const list = ramoId
-    ? products.filter((p) => !p.ramo || p.ramo === ramoId)
-    : products
-
-  let agotados = 0
-  let pedidos = 0
-  let sinDefinir = 0
-  const items = []
-
-  for (const p of list) {
-    const cls = clasificarStock(p)
-    if (cls === 'agotado') {
-      agotados += 1
-      items.push({ product: p, severity: 'agotado' })
-    } else if (cls === 'pedir' || cls === 'reponer') {
-      pedidos += 1
-      items.push({ product: p, severity: cls })
-    } else if (cls === 'sin_definir') {
-      sinDefinir += 1
-    }
-  }
-
-  return { agotados, pedidos, sinDefinir, total: list.length, items }
+  return calculateStockAlerts(products, ramoId)
 }

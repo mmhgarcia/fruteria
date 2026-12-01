@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { getCatalogProducts, getDashboardSalesReport, getInventoryValuation } from '../app/compositionRoot'
-import { computeStockAlerts } from '../utils/stockAlerts'
+import { calculateStockAlerts } from '../domain/inventory/stockPolicy'
 import { calcularRango, rangoAIntervalo } from '../utils/dateRange'
 import { formatCurrency } from '../utils/format'
 import './DashboardModal.css'
@@ -37,7 +37,7 @@ export default function DashboardModal({ onClose, ramoId, companyName, mostrarAl
         if (cancelled) return
         setData({
           ...salesReport,
-          alerts: computeStockAlerts(products, ramoId),
+          alerts: calculateStockAlerts(products, ramoId),
           inventory: inventoryValuation,
         })
       } catch (loadError) {

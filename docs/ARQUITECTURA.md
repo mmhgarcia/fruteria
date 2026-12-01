@@ -84,8 +84,8 @@
 | Archivo | Función | Stores IndexedDB |
 |---------|---------|------------------|
 | [db.js](../src/utils/db.js) | CRUD principal IndexedDB. Conexión, `seedProducts`, ventas. | `products`, `sales` |
-| [inventory.js](../src/utils/inventory.js) | Fachadas de compatibilidad para ventas y operaciones heredadas; reportes de valoración. | `products`, `stock_movements` |
-| [stockAlerts.js](../src/utils/stockAlerts.js) | Cómputo de resumen de stock (agotados, bajos, sin definir) para el badge del Header. | — |
+| [inventory.js](../src/utils/inventory.js) | Fachadas de compatibilidad para consumidores heredados; no accede directamente a IndexedDB. | — |
+| [stockAlerts.js](../src/utils/stockAlerts.js) | Fachada de compatibilidad para el cálculo de alertas de stock del dominio. | — |
 | [dashboard.js](../src/utils/dashboard.js) | Fachada de compatibilidad para combinar métricas de dominio con alertas e inventario del dashboard. | — |
 | [dateRange.js](../src/utils/dateRange.js) | `calcularRango` (presets Ayer/Hoy/Semana/Mes) y `rangoAIntervalo` para filtros de reportes. | — |
 | [categories.js](../src/utils/categories.js) | CRUD de categorías. `seedCategories`, `getCategoriesByRamo`. | `categories` |
@@ -115,11 +115,12 @@
 | [application/use-cases/confirmSale.js](../src/application/use-cases/confirmSale.js) | Construye la venta con el dominio y coordina su confirmación. |
 | [application/use-cases/registerInventoryMovement.js](../src/application/use-cases/registerInventoryMovement.js) | Valida y coordina entradas, mermas y ajustes; deriva el costo unitario del costo total de compra. |
 | [application/use-cases/getInventoryOverview.js](../src/application/use-cases/getInventoryOverview.js) | Consulta productos, historial reciente y método de valoración para la pantalla de inventario. |
+| [application/use-cases/getInventoryMovements.js](../src/application/use-cases/getInventoryMovements.js) | Consulta historial reciente o por producto y coordina la operación de descuento heredada. |
 | [application/use-cases/setInventoryMinimumStock.js](../src/application/use-cases/setInventoryMinimumStock.js) | Valida y actualiza el stock mínimo de un producto. |
 | [application/use-cases/getInventoryValuation.js](../src/application/use-cases/getInventoryValuation.js) | Obtiene productos y política de valoración y construye el reporte. |
 | [application/use-cases/getSalesReports.js](../src/application/use-cases/getSalesReports.js) | Consulta ventas por rango y prepara resumen, ranking, tickets diarios o métricas del dashboard. |
 | [adapters/persistence/indexeddb/indexedDbSalesRepository.js](../src/adapters/persistence/indexeddb/indexedDbSalesRepository.js) | Implementa la transacción atómica de venta y la consulta de ventas por rango en IndexedDB. |
-| [adapters/persistence/indexeddb/indexedDbInventoryRepository.js](../src/adapters/persistence/indexeddb/indexedDbInventoryRepository.js) | Consulta productos/historial y persiste movimientos y stock mínimo en IndexedDB. |
+| [adapters/persistence/indexeddb/indexedDbInventoryRepository.js](../src/adapters/persistence/indexeddb/indexedDbInventoryRepository.js) | Consulta productos/historial y persiste entradas, ajustes, mermas y descuentos de stock en IndexedDB. |
 | [adapters/storage/localStorage/inventorySettingsRepository.js](../src/adapters/storage/localStorage/inventorySettingsRepository.js) | Lee la política de valoración desde la configuración local. |
 | [utils/inventory.js](../src/utils/inventory.js) | Conserva fachadas de compatibilidad para consumidores aún no migrados. |
 | [adapters/persistence/indexeddb/indexedDbCatalogRepository.js](../src/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) | Implementa CRUD de productos, categorías y ramos en IndexedDB. |
@@ -196,15 +197,15 @@
 | Cambiar tasa activa o histórico | [features/TasaBcv/](../src/features/TasaBcv/), [App.jsx](../src/App.jsx) (loader) |
 | Personalizar ticket impresa | [TicketPreview.jsx](../src/components/TicketPreview.jsx) |
 | Gestión de PIN / 3 intentos | [PinPrompt.jsx](../src/components/PinPrompt.jsx), [hash.js](../src/utils/hash.js) |
-| Inventario (stock, movimientos, descuento por venta) | [Inventory.jsx](../src/components/Inventory.jsx), [inventory.js](../src/utils/inventory.js), [App.jsx](../src/App.jsx) (handler `completePayment`) |
-| Método de valoración de inventario (configurable) | [SettingsModal.jsx](../src/components/SettingsModal.jsx) (card GESTIÓN DE INVENTARIO), [inventory.js](../src/utils/inventory.js) (`VALUATION_METHODS`, `getValuationMethod`, `calcularCostoEntrada`) |
+| Inventario (stock, movimientos, descuento por venta) | [Inventory.jsx](../src/components/Inventory.jsx), [registerInventoryMovement.js](../src/application/use-cases/registerInventoryMovement.js), [indexedDbInventoryRepository.js](../src/adapters/persistence/indexeddb/indexedDbInventoryRepository.js), [App.jsx](../src/App.jsx) (caso de uso `confirmSale`) |
+| Método de valoración de inventario (configurable) | [SettingsModal.jsx](../src/components/SettingsModal.jsx), [inventoryMovement.js](../src/domain/inventory/inventoryMovement.js), [getInventoryValuationMethod.js](../src/application/use-cases/getInventoryValuationMethod.js) |
 | Cambiar o agregar tipo de log | [logService.js](../src/utils/logService.js), [LogsViewerModal.jsx](../src/components/LogsViewerModal.jsx) |
 | Backup / restaurar datos | [BackupModal.jsx](../src/components/BackupModal.jsx), [backupService.js](../src/utils/backupService.js) |
 | Reportes / PDFs | [SalesReportModal.jsx](../src/components/SalesReportModal.jsx), [pdfExport.js](../src/utils/pdfExport.js) |
 | Dashboard del día (KPIs, top, valor inventario) | [DashboardModal.jsx](../src/components/DashboardModal.jsx), [dashboard.js](../src/utils/dashboard.js), [dateRange.js](../src/utils/dateRange.js) |
 | Consultas y cálculos de reportes de ventas | [getSalesReports.js](../src/application/use-cases/getSalesReports.js), [salesReports.js](../src/domain/sales/salesReports.js), [indexedDbSalesRepository.js](../src/adapters/persistence/indexeddb/indexedDbSalesRepository.js) |
-| Resumen de stock al tocar el badge del Header | [StockAlertModal.jsx](../src/components/StockAlertModal.jsx), [stockAlerts.js](../src/utils/stockAlerts.js) |
-| Inventario valorizado (valor del stock) | [InventoryValuationModal.jsx](../src/components/InventoryValuationModal.jsx), [inventory.js](../src/utils/inventory.js) (`getInventoryValuation`) |
+| Resumen de stock al tocar el badge del Header | [StockAlertModal.jsx](../src/components/StockAlertModal.jsx), [stockPolicy.js](../src/domain/inventory/stockPolicy.js) |
+| Inventario valorizado (valor del stock) | [InventoryValuationModal.jsx](../src/components/InventoryValuationModal.jsx), [getInventoryValuation.js](../src/application/use-cases/getInventoryValuation.js) |
 | Colores / tema | [App.jsx](../src/App.jsx) (lee `bgColor`/`textColor`), [SettingsModal.jsx](../src/components/SettingsModal.jsx) |
 | Versión de DB / nuevas stores | [db.js](../src/utils/db.js) **y** [backupService.js](../src/utils/backupService.js) (ambos) |
 

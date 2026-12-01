@@ -32,6 +32,11 @@ import {
   createGetDailyTicketsReport,
   createGetDashboardSalesReport,
 } from '../application/use-cases/getSalesReports'
+import {
+  createDeductStockForSale,
+  createGetProductInventoryMovements,
+  createGetRecentInventoryMovements,
+} from '../application/use-cases/getInventoryMovements'
 
 const salesRepository = createIndexedDbSalesRepository()
 const inventoryRepository = createIndexedDbInventoryRepository()
@@ -47,6 +52,9 @@ export const registerInventoryMovement = createRegisterInventoryMovement({
   inventoryRepository,
   settingsRepository: inventorySettingsRepository,
 })
+export const deductStockForSale = createDeductStockForSale({ inventoryRepository })
+export const getRecentInventoryMovements = createGetRecentInventoryMovements({ inventoryRepository })
+export const getProductInventoryMovements = createGetProductInventoryMovements({ inventoryRepository })
 export const getInventoryValuationMethod = createGetInventoryValuationMethod({
   settingsRepository: inventorySettingsRepository,
 })

@@ -31,7 +31,7 @@ import {
   saveCatalogCategory,
 } from './app/compositionRoot'
 import { calcularTotales } from './utils/calcTotals'
-import { computeStockAlerts } from './utils/stockAlerts'
+import { calculateStockAlerts } from './domain/inventory/stockPolicy'
 import { getRamoPorId } from './data/ramos'
 import { getLogs, addLog, LOG_TYPES } from './utils/logService'
 import { estaDesbloqueado, crearSesion, bloquearSesion } from './utils/session'
@@ -110,7 +110,7 @@ function App() {
   async function refreshStockAlerts() {
     try {
       const all = await getCatalogProducts()
-      const summary = computeStockAlerts(all, settings.ramoId || ramoActivo)
+      const summary = calculateStockAlerts(all, settings.ramoId || ramoActivo)
       setStockAlerts(summary)
     } catch (e) {
       // silencio

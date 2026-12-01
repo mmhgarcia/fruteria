@@ -1,5 +1,5 @@
 import { formatCurrency } from '../utils/format'
-import { clasificarStock } from '../utils/stockAlerts'
+import { clasificarStock } from '../domain/inventory/stockPolicy'
 import './ProductCard.css'
 
 function formatStockQty(stock, um) {

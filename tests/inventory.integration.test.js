@@ -13,6 +13,8 @@ vi.mock('../src/utils/logService', () => ({
 
 import { descontarStockVenta, registrarMovimiento, MOVEMENT_TYPES } from '../src/utils/inventory'
 import {
+  getProductInventoryMovements,
+  getRecentInventoryMovements,
   getInventoryOverview,
   registerInventoryMovement,
   setInventoryMinimumStock,
@@ -264,5 +266,19 @@ describe('consultas y configuración de inventario', () => {
     await setInventoryMinimumStock(1, null)
     expect((await getProducts(db)).find((product) => product.id === 1).stockMin).toBeNull()
     expect(await getMovimientos(db)).toHaveLength(0)
+  })
+
+  it('queries recent and per-product movement history through application use cases', async () => {
+    await putProduct(db, { id: 1, name: 'Manzana', stock: 5 })
+    await addMovement(db, { productId: 1, tipo: 'entrada', timestamp: '2026-01-01T10:00:00.000Z' })
+    await addMovement(db, { productId: 1, tipo: 'merma', timestamp: '2026-01-02T10:00:00.000Z' })
+    await addMovement(db, { productId: 2, tipo: 'entrada', timestamp: '2026-01-03T10:00:00.000Z' })
+
+    const recent = await getRecentInventoryMovements(2)
+    const byProduct = await getProductInventoryMovements(1, { limit: 1 })
+
+    expect(recent.map((movement) => movement.productId)).toEqual([2, 1])
+    expect(byProduct).toHaveLength(1)
+    expect(byProduct[0].tipo).toBe('merma')
   })
 })

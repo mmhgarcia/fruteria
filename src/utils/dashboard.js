@@ -2,7 +2,7 @@
 // Cómputo del dashboard: KPIs, alertas y top productos. La valoración del
 // inventario llega calculada desde la capa de aplicación.
 
-import { computeStockAlerts } from './stockAlerts'
+import { calculateStockAlerts } from '../domain/inventory/stockPolicy'
 import {
   calculateDashboardSales,
   calculateTopProductsByRevenue,
@@ -30,7 +30,7 @@ export function computeTopProducts(sales, limit = 5) {
  * @param {object} inventoryValuation Valor del inventario calculado por aplicación.
  * @returns {{
  *   kpis: { ventasUSD: number, ventasBS: number, tickets: number, ticketPromedio: number },
- *   alerts: ReturnType<typeof computeStockAlerts>,
+ *   alerts: ReturnType<typeof calculateStockAlerts>,
  *   inventory: object,
  *   top: ReturnType<typeof computeTopProducts>,
  * }}
@@ -40,7 +40,7 @@ export function getDashboardData(products, sales, ramoId, inventoryValuation) {
 
   return {
     kpis: report.kpis,
-    alerts: computeStockAlerts(products, ramoId),
+    alerts: calculateStockAlerts(products, ramoId),
     inventory: inventoryValuation,
     top: report.top,
   }

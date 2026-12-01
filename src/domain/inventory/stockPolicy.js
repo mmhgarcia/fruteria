@@ -31,6 +31,32 @@ export function clasificarStock(product) {
   return 'ok'
 }
 
+export function calculateStockAlerts(products, ramoId) {
+  const list = ramoId
+    ? products.filter((product) => !product.ramo || product.ramo === ramoId)
+    : products
+
+  let agotados = 0
+  let pedidos = 0
+  let sinDefinir = 0
+  const items = []
+
+  for (const product of list) {
+    const status = clasificarStock(product)
+    if (status === 'agotado') {
+      agotados += 1
+      items.push({ product, severity: 'agotado' })
+    } else if (status === 'pedir' || status === 'reponer') {
+      pedidos += 1
+      items.push({ product, severity: status })
+    } else if (status === 'sin_definir') {
+      sinDefinir += 1
+    }
+  }
+
+  return { agotados, pedidos, sinDefinir, total: list.length, items }
+}
+
 /**
  * @param {object} product
  * @param {{ id: number, name?: string, qty: number }} item
