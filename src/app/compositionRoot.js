@@ -7,7 +7,7 @@ import { createGetInventoryValuationMethod } from '../application/use-cases/getI
 import { createGetInventoryOverview } from '../application/use-cases/getInventoryOverview'
 import { createSetInventoryMinimumStock } from '../application/use-cases/setInventoryMinimumStock'
 import { createGetInventoryValuation } from '../application/use-cases/getInventoryValuation'
-import { createIndexedDbCatalogRepository } from '../adapters/persistence/indexeddb/indexedDbCatalogRepository'
+import { createIndexedDbCatalogRepository } from '../features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository'
 import { createIndexedDbExchangeRateRepository } from '../adapters/persistence/indexeddb/indexedDbExchangeRateRepository'
 import { createIndexedDbSystemLogRepository } from '../adapters/persistence/indexeddb/indexedDbSystemLogRepository'
 import { createLocalStorageActiveExchangeRateRepository } from '../adapters/storage/localStorage/activeExchangeRateRepository'
@@ -20,19 +20,19 @@ import {
   createSaveCatalogProduct,
   createDeleteCatalogProduct,
   createSeedCatalogProducts,
-} from '../application/use-cases/catalogProducts'
+} from '../features/catalog/application/use-cases/catalogProducts'
 import {
   createGetCatalogCategories,
   createSaveCatalogCategory,
   createDeleteCatalogCategory,
   createReorderCatalogCategories,
   createSeedCatalogCategories,
-} from '../application/use-cases/catalogCategories'
+} from '../features/catalog/application/use-cases/catalogCategories'
 import {
   createGetCatalogRamos,
   createSaveCatalogRamo,
   createDeleteCatalogRamo,
-} from '../application/use-cases/catalogRamos'
+} from '../features/catalog/application/use-cases/catalogRamos'
 import {
   createGetSalesSummaryReport,
   createGetBestSellingReport,

@@ -3,8 +3,8 @@ import {
   getCatalogRamos,
   saveCatalogRamo,
   deleteCatalogRamo,
-} from '../app/compositionRoot'
-import './Products.css'
+} from '../../../app/compositionRoot'
+import '../../../components/Products.css'
 
 const EMPTY_RAMO = {
   name: '',

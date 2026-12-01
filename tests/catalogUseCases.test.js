@@ -4,18 +4,18 @@ import {
   createSaveCatalogProduct,
   createDeleteCatalogProduct,
   createSeedCatalogProducts,
-} from '../src/application/use-cases/catalogProducts'
+} from '../src/features/catalog/application/use-cases/catalogProducts'
 import {
   createGetCatalogCategories,
   createSaveCatalogCategory,
   createDeleteCatalogCategory,
   createReorderCatalogCategories,
-} from '../src/application/use-cases/catalogCategories'
+} from '../src/features/catalog/application/use-cases/catalogCategories'
 import {
   createGetCatalogRamos,
   createSaveCatalogRamo,
   createDeleteCatalogRamo,
-} from '../src/application/use-cases/catalogRamos'
+} from '../src/features/catalog/application/use-cases/catalogRamos'
 
 describe('catalog use cases', () => {
   it('filters products by ramo and validates product data', async () => {

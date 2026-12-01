@@ -12,18 +12,18 @@ vi.mock('../src/utils/logService', () => ({
 }))
 
 // vi.hoisted() corre antes de los vi.mock hoisted, así que el spy ya existe
-// cuando db.js es mockeado.
+// cuando la infraestructura IndexedDB es mockeada.
 const mocks = vi.hoisted(() => ({
   openDB: vi.fn(),
 }))
 
-vi.mock('../src/utils/db', async () => {
-  const actual = await vi.importActual('../src/utils/db')
+vi.mock('../src/shared/infrastructure/indexeddb/database', async () => {
+  const actual = await vi.importActual('../src/shared/infrastructure/indexeddb/database')
   return { ...actual, openDB: mocks.openDB }
 })
 
 // Imports DESPUÉS del mock.
-const dbReal = await vi.importActual('../src/utils/db')
+const dbReal = await vi.importActual('../src/shared/infrastructure/indexeddb/database')
 const { registrarVentaAtomica } = await import('../src/utils/inventory')
 const { DB_VERSION } = dbReal
 

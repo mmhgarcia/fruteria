@@ -1,4 +1,4 @@
-import { openDB } from '../../../utils/db'
+import { openDB } from '../../../shared/infrastructure/indexeddb/database'
 import { sanitizeSystemLogEntry } from '../../../domain/security/systemLog'
 
 const LOG_STORE = 'logs'

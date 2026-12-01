@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { getCatalogRamos } from '../app/compositionRoot'
+import { getCatalogRamos } from '../../../app/compositionRoot'
 
 /**
  * Componente reutilizable para seleccionar un Ramo Comercial.

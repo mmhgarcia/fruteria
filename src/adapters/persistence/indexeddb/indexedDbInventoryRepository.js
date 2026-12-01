@@ -1,4 +1,4 @@
-import { openDB } from '../../../utils/db'
+import { openDB } from '../../../shared/infrastructure/indexeddb/database'
 import { createInventoryMovement } from '../../../domain/inventory/inventoryMovement'
 import {
   MOVEMENT_TYPES,

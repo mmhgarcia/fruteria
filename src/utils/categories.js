@@ -1,4 +1,4 @@
-import { openDB } from './db.js'
+import { openDB } from '../shared/infrastructure/indexeddb/database'
 
 const STORE_NAME = 'categories'
 

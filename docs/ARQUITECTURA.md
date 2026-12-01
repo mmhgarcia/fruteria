@@ -52,16 +52,16 @@
 | [SideMenu.jsx](../src/components/SideMenu.jsx) | Menú lateral de navegación: Dashboard, productos, Inventory, Reportes del Sistema (acordeón), Tasa BCV, Configuración y Visor de Logs. |
 | [SettingsModal.jsx](../src/components/SettingsModal.jsx) | Configuración centralizada: empresa, PIN, tasa, ramos, categorías, productos, reportes, backup, logs, colores. |
 | [RamoSetup.jsx](../src/components/RamoSetup.jsx) | Wizard inicial para asignar el **ramo comercial** cuando la app arranca por primera vez. |
-| [RamoSelector.jsx](../src/components/RamoSelector.jsx) | Dropdown reutilizable de selección de ramo. |
+| [RamoSelector.jsx](../src/features/catalog/components/RamoSelector.jsx) | Dropdown reutilizable de selección de ramo. |
 | [PinPrompt.jsx](../src/components/PinPrompt.jsx) | Teclado de PIN; tres fallos generan una alerta sin guardar el PIN ingresado y activan bloqueo persistente. |
 
 #### Administración
 
 | Componente | Función |
 |------------|---------|
-| [RamosComerciales.jsx](../src/components/RamosComerciales.jsx) | CRUD de ramos comerciales. Checkbox «Asignar a Empresa». |
-| [Categories.jsx](../src/components/Categories.jsx) | CRUD de categorías filtradas por ramo. |
-| [Products.jsx](../src/components/Products.jsx) | CRUD de productos (con campo `ramoId`, `um`, precio USD). |
+| [RamosComerciales.jsx](../src/features/catalog/components/RamosComerciales.jsx) | CRUD de ramos comerciales. Checkbox «Asignar a Empresa». |
+| [Categories.jsx](../src/features/catalog/components/Categories.jsx) | CRUD de categorías filtradas por ramo. |
+| [Products.jsx](../src/features/catalog/components/Products.jsx) | CRUD de productos (con campo `ramoId`, `um`, precio USD). |
 | [Inventory.jsx](../src/components/Inventory.jsx) | Gestión de inventario (entradas, mermas, ajustes, stock mínimo, historial). Lee y persiste en IndexedDB. |
 | [StockAlertModal.jsx](../src/components/StockAlertModal.jsx) | Modal de resumen de stock al tocar el badge del Header: agotados, stock bajo y sin definir. Botón «Ir a Inventario». |
 | [InventoryValuationModal.jsx](../src/components/InventoryValuationModal.jsx) | Inventario Valorizado: valor del inventario según método de valoración, con exportación PDF (ver/compartir/descargar). |
@@ -83,7 +83,7 @@
 
 | Archivo | Función | Stores IndexedDB |
 |---------|---------|------------------|
-| [db.js](../src/utils/db.js) | CRUD principal IndexedDB. Conexión, `seedProducts`, ventas. | `products`, `sales` |
+| [db.js](../src/utils/db.js) | CRUD heredado de productos, ventas y registros de backup; conserva exports de compatibilidad para la apertura de DB. | `products`, `sales`, `backup_registry` |
 | [inventory.js](../src/utils/inventory.js) | Fachadas de compatibilidad para consumidores heredados; no accede directamente a IndexedDB. | — |
 | [stockAlerts.js](../src/utils/stockAlerts.js) | Fachada de compatibilidad para el cálculo de alertas de stock del dominio. | — |
 | [dashboard.js](../src/utils/dashboard.js) | Fachada de compatibilidad para combinar métricas de dominio con alertas e inventario del dashboard. | — |
@@ -104,6 +104,7 @@
 | Archivo | Función |
 |---------|---------|
 | [app/compositionRoot.js](../src/app/compositionRoot.js) | Conecta los casos de uso con sus adaptadores concretos. |
+| [shared/infrastructure/indexeddb/database.js](../src/shared/infrastructure/indexeddb/database.js) | Apertura de `fruteria-db`, versión declarada y creación compartida de stores IndexedDB. |
 | [domain/sales/](../src/domain/sales) | Totales y creación pura de la fotografía de venta. |
 | [domain/inventory/stockPolicy.js](../src/domain/inventory/stockPolicy.js) | Clasificación de stock y reglas puras asociadas. |
 | [domain/inventory/inventoryMovement.js](../src/domain/inventory/inventoryMovement.js) | Reglas de movimientos, stock resultante y valoración de costos. |
@@ -147,10 +148,10 @@
 | [application/ports/adminSessionRepository.js](../src/application/ports/adminSessionRepository.js) | Contrato de persistencia de sesión y bloqueo de PIN. |
 | [application/ports/pinHasher.js](../src/application/ports/pinHasher.js) | Contrato de hashing criptográfico del PIN. |
 | [utils/inventory.js](../src/utils/inventory.js) | Conserva fachadas de compatibilidad para consumidores aún no migrados. |
-| [adapters/persistence/indexeddb/indexedDbCatalogRepository.js](../src/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) | Implementa CRUD de productos, categorías y ramos en IndexedDB. |
-| [application/use-cases/catalogProducts.js](../src/application/use-cases/catalogProducts.js) | Casos de uso de consulta, alta, edición, eliminación y semillas de productos. |
-| [application/use-cases/catalogCategories.js](../src/application/use-cases/catalogCategories.js) | Casos de uso de categorías y reordenamiento. |
-| [application/use-cases/catalogRamos.js](../src/application/use-cases/catalogRamos.js) | Casos de uso de consulta y CRUD de ramos comerciales. |
+| [features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) | Implementa CRUD de productos, categorías y ramos en IndexedDB. |
+| [features/catalog/application/use-cases/catalogProducts.js](../src/features/catalog/application/use-cases/catalogProducts.js) | Casos de uso de consulta, alta, edición, eliminación y semillas de productos. |
+| [features/catalog/application/use-cases/catalogCategories.js](../src/features/catalog/application/use-cases/catalogCategories.js) | Casos de uso de categorías y reordenamiento. |
+| [features/catalog/application/use-cases/catalogRamos.js](../src/features/catalog/application/use-cases/catalogRamos.js) | Casos de uso de consulta y CRUD de ramos comerciales. |
 
 ---
 
@@ -187,9 +188,9 @@
 
 | Store | Propósito | CRUD desde |
 |-------|-----------|-----------|
-| `products` | Catálogo de productos (precio USD, `um`, `ramoId`). | [Products.jsx](../src/components/Products.jsx), [db.js](../src/utils/db.js) |
-| `categories` | Categorías con ícono y `ramoId`. | [Categories.jsx](../src/components/Categories.jsx), [categories.js](../src/utils/categories.js) |
-| `ramos` | Ramos comerciales. | [RamosComerciales.jsx](../src/components/RamosComerciales.jsx), [ramos.js](../src/utils/ramos.js) |
+| `products` | Catálogo de productos (precio USD, `um`, `ramoId`). | [Products.jsx](../src/features/catalog/components/Products.jsx), [db.js](../src/utils/db.js) |
+| `categories` | Categorías con ícono y `ramoId`. | [Categories.jsx](../src/features/catalog/components/Categories.jsx), [categories.js](../src/utils/categories.js) |
+| `ramos` | Ramos comerciales. | [RamosComerciales.jsx](../src/features/catalog/components/RamosComerciales.jsx), [ramos.js](../src/utils/ramos.js) |
 | `sales` | Ventas realizadas (cabecera + items). | [App.jsx](../src/App.jsx) (al cobrar), [db.js](../src/utils/db.js) |
 | `stock_movements` | Historial de movimientos de stock (`entrada`, `merma`, `ajuste`, `venta`). | [Inventory.jsx](../src/components/Inventory.jsx), [App.jsx](../src/App.jsx) (al cobrar), [inventory.js](../src/utils/inventory.js) |
 | `historico_tasas` | Historial de tasas BCV registradas. | [manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js) |
@@ -218,7 +219,7 @@
 | Cambiar UI del carrito | [Ticket.jsx](../src/components/Ticket.jsx), [CartModal.jsx](../src/components/CartModal.jsx) |
 | Modificar flujo de cobro | [PaymentModal.jsx](../src/components/PaymentModal.jsx), [App.jsx](../src/App.jsx) (handler de pago) |
 | Cambiar formato de moneda | [format.js](../src/utils/format.js) |
-| Agregar/quitar campo de producto | [Products.jsx](../src/components/Products.jsx), [db.js](../src/utils/db.js), [data/products.js](../src/data/products.js) |
+| Agregar/quitar campo de producto | [Products.jsx](../src/features/catalog/components/Products.jsx), [db.js](../src/utils/db.js), [data/products.js](../src/data/products.js) |
 | Cambiar tasa activa o histórico | [manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js), [activeExchangeRateRepository.js](../src/adapters/storage/localStorage/activeExchangeRateRepository.js) |
 | Personalizar ticket impresa | [TicketPreview.jsx](../src/components/TicketPreview.jsx) |
 | Gestión de PIN / 3 intentos | [PinPrompt.jsx](../src/components/PinPrompt.jsx), [verifyAdminPin.js](../src/application/use-cases/verifyAdminPin.js), [adminSession.js](../src/domain/security/adminSession.js), [webCryptoPinHasher.js](../src/adapters/security/webCryptoPinHasher.js) |
@@ -232,7 +233,7 @@
 | Resumen de stock al tocar el badge del Header | [StockAlertModal.jsx](../src/components/StockAlertModal.jsx), [stockPolicy.js](../src/domain/inventory/stockPolicy.js) |
 | Inventario valorizado (valor del stock) | [InventoryValuationModal.jsx](../src/components/InventoryValuationModal.jsx), [getInventoryValuation.js](../src/application/use-cases/getInventoryValuation.js) |
 | Colores / tema | [App.jsx](../src/App.jsx) (lee `bgColor`/`textColor`), [SettingsModal.jsx](../src/components/SettingsModal.jsx) |
-| Versión de DB / nuevas stores | [db.js](../src/utils/db.js) **y** [backupService.js](../src/utils/backupService.js) (ambos) |
+| Versión de DB / nuevas stores | [database.js](../src/shared/infrastructure/indexeddb/database.js) **y** [backupService.js](../src/utils/backupService.js) (ambos) |
 
 ---
 

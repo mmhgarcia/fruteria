@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { getRamoPorId } from '../data/ramos'
-// import RamoSelector from './RamoSelector'
+// import RamoSelector from '../features/catalog/components/RamoSelector'
 import {
   addSystemLog,
   getRemainingAdminSessionTime,

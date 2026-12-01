@@ -4,7 +4,8 @@
 // Formato envelope + checksum SHA-256 en ../backup/envelope.js.
 // Restauración `replace` en UNA transacción readwrite multi-store (all-or-nothing).
 
-import { openDB, addBackupRecord, getBackupRecords, deleteBackupRecord } from './db.js'
+import { openDB } from '../shared/infrastructure/indexeddb/database'
+import { addBackupRecord, getBackupRecords, deleteBackupRecord } from './db.js'
 import { addLog, LOG_TYPES } from './logService.js'
 import { hashPin } from './hash.js'
 import { BUSINESS_STORES, PERSISTENT_LOCAL_STORAGE_KEYS } from '../backup/backupSchema.js'

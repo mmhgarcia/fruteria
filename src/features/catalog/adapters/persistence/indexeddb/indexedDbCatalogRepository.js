@@ -1,4 +1,4 @@
-import { openDB } from '../../../utils/db'
+import { openDB } from '../../../../../shared/infrastructure/indexeddb/database'
 
 function getAll(db, storeName) {
   return new Promise((resolve, reject) => {

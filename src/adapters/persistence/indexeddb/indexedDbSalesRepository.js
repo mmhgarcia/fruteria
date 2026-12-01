@@ -1,4 +1,4 @@
-import { openDB } from '../../../utils/db'
+import { openDB } from '../../../shared/infrastructure/indexeddb/database'
 import {
   MOVEMENT_TYPES,
   calcularCambioStockVenta,

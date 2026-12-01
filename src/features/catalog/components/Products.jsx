@@ -5,11 +5,11 @@ import {
   deleteCatalogProduct,
   seedCatalogProducts,
   getCatalogCategories,
-} from '../app/compositionRoot'
-import { defaultProducts } from '../data/products'
-import { getRamoPorId } from '../data/ramos'
-import { formatCurrency } from '../utils/format'
-import './Products.css'
+} from '../../../app/compositionRoot'
+import { defaultProducts } from '../../../data/products'
+import { getRamoPorId } from '../../../data/ramos'
+import { formatCurrency } from '../../../utils/format'
+import '../../../components/Products.css'
 
 const EMPTY_PRODUCT = {
   name: '',

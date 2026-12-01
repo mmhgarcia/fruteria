@@ -5,9 +5,9 @@ import {
   deleteCatalogCategory,
   reorderCatalogCategories,
   seedCatalogCategories,
-} from '../app/compositionRoot'
-import { getRamoPorId } from '../data/ramos'
-import './Products.css'
+} from '../../../app/compositionRoot'
+import { getRamoPorId } from '../../../data/ramos'
+import '../../../components/Products.css'
 
 const EMPTY_CATEGORY = {
   name: '',
