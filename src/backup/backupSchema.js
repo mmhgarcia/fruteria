@@ -1,16 +1,8 @@
-// Catálogo declarativo de fuentes de datos respaldables.
-// Fuente única de verdad para exportar/importar: si algo no está aquí, no se respalda.
+// Las stores respaldables se derivan del esquema compartido de IndexedDB.
 
-// Stores de IndexedDB que pertenecen al negocio (persistentes).
-export const BUSINESS_STORES = [
-  'products',
-  'categories',
-  'historico_tasas',
-  'sales',
-  'ramos',
-  'logs',
-  'stock_movements',
-]
+import { BUSINESS_STORES } from '../shared/infrastructure/indexeddb/database'
+
+export { BUSINESS_STORES }
 
 // Claves de localStorage con estado persistente/configuración que SÍ se respaldan.
 // NOTA: 'fruteria-settings' contiene la configuración y el PIN (bueno, el hash del PIN).

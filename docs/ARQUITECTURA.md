@@ -9,7 +9,7 @@
 
 - **Tipo:** PWA offline-first empaquetada con **Capacitor** (Android/iOS).
 - **UI:** React 18 + Vite 5 + JSX.
-- **Persistencia:** **IndexedDB nativo** (DB `fruteria-db` v8) + **localStorage** para estado efímero.
+- **Persistencia:** **IndexedDB nativo** (DB `fruteria-db` v9) + **localStorage** para estado efímero.
 - **Backend:** Ninguno. Todo el procesamiento es client-side.
 - **Dashboard:** Resumen del día al iniciar la app (configurable), con KPIs, alertas de stock, valor de inventario y top productos.
 - **Reportes:** Exportación PDF con `jsPDF` + `jspdf-autotable`.
@@ -90,7 +90,7 @@
 | [dateRange.js](../src/utils/dateRange.js) | `calcularRango` (presets Ayer/Hoy/Semana/Mes) y `rangoAIntervalo` para filtros de reportes. | — |
 | [categories.js](../src/utils/categories.js) | CRUD de categorías. `seedCategories`, `getCategoriesByRamo`. | `categories` |
 | [ramos.js](../src/utils/ramos.js) | CRUD de ramos comerciales. | `ramos` |
-| [backupService.js](../src/utils/backupService.js) | Export/import de **todas** las stores. Sincronizado con `DB_VERSION`. | todas |
+| [backupService.js](../src/utils/backupService.js) | Export/import de stores respaldables y localStorage usando `backupSchema.js`. | — |
 | [logService.js](../src/utils/logService.js) | Fachada de compatibilidad para los casos de uso de logs. | — |
 | [format.js](../src/utils/format.js) | `formatCurrency` (Bs/USD, locale Venezuela), `formatQty` (kg/unidad). | — |
 | [calcTotals.js](../src/utils/calcTotals.js) | `calcularTotales` → totales del carrito (`totalUSD`, `totalBS`, `count`). Lógica pura, testeable. | — |
@@ -104,7 +104,8 @@
 | Archivo | Función |
 |---------|---------|
 | [app/compositionRoot.js](../src/app/compositionRoot.js) | Conecta los casos de uso con sus adaptadores concretos. |
-| [shared/infrastructure/indexeddb/database.js](../src/shared/infrastructure/indexeddb/database.js) | Apertura de `fruteria-db`, versión declarada y creación compartida de stores IndexedDB. |
+| [shared/infrastructure/indexeddb/database.js](../src/shared/infrastructure/indexeddb/database.js) | Esquema compartido de stores y migraciones explícitas versionadas de `fruteria-db`. |
+| [backup/backupSchema.js](../src/backup/backupSchema.js) | Deriva las stores respaldables de la definición compartida de IndexedDB. |
 | [domain/sales/](../src/domain/sales) | Totales y creación pura de la fotografía de venta. |
 | [domain/inventory/stockPolicy.js](../src/domain/inventory/stockPolicy.js) | Clasificación de stock y reglas puras asociadas. |
 | [domain/inventory/inventoryMovement.js](../src/domain/inventory/inventoryMovement.js) | Reglas de movimientos, stock resultante y valoración de costos. |
@@ -184,7 +185,7 @@
 
 ---
 
-## 🗄️ Modelo de Datos (IndexedDB `fruteria-db` v8)
+## 🗄️ Modelo de Datos (IndexedDB `fruteria-db` v9)
 
 | Store | Propósito | CRUD desde |
 |-------|-----------|-----------|
@@ -219,7 +220,7 @@
 | Cambiar UI del carrito | [Ticket.jsx](../src/components/Ticket.jsx), [CartModal.jsx](../src/components/CartModal.jsx) |
 | Modificar flujo de cobro | [PaymentModal.jsx](../src/components/PaymentModal.jsx), [App.jsx](../src/App.jsx) (handler de pago) |
 | Cambiar formato de moneda | [format.js](../src/utils/format.js) |
-| Agregar/quitar campo de producto | [Products.jsx](../src/features/catalog/components/Products.jsx), [db.js](../src/utils/db.js), [data/products.js](../src/data/products.js) |
+| Agregar/quitar campo de producto | [Products.jsx](../src/features/catalog/components/Products.jsx), [catalogProducts.js](../src/features/catalog/application/use-cases/catalogProducts.js), [data/products.js](../src/data/products.js); si cambia keyPath o índices, [database.js](../src/shared/infrastructure/indexeddb/database.js) |
 | Cambiar tasa activa o histórico | [manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js), [activeExchangeRateRepository.js](../src/adapters/storage/localStorage/activeExchangeRateRepository.js) |
 | Personalizar ticket impresa | [TicketPreview.jsx](../src/components/TicketPreview.jsx) |
 | Gestión de PIN / 3 intentos | [PinPrompt.jsx](../src/components/PinPrompt.jsx), [verifyAdminPin.js](../src/application/use-cases/verifyAdminPin.js), [adminSession.js](../src/domain/security/adminSession.js), [webCryptoPinHasher.js](../src/adapters/security/webCryptoPinHasher.js) |
@@ -233,13 +234,13 @@
 | Resumen de stock al tocar el badge del Header | [StockAlertModal.jsx](../src/components/StockAlertModal.jsx), [stockPolicy.js](../src/domain/inventory/stockPolicy.js) |
 | Inventario valorizado (valor del stock) | [InventoryValuationModal.jsx](../src/components/InventoryValuationModal.jsx), [getInventoryValuation.js](../src/application/use-cases/getInventoryValuation.js) |
 | Colores / tema | [App.jsx](../src/App.jsx) (lee `bgColor`/`textColor`), [SettingsModal.jsx](../src/components/SettingsModal.jsx) |
-| Versión de DB / nuevas stores | [database.js](../src/shared/infrastructure/indexeddb/database.js) **y** [backupService.js](../src/utils/backupService.js) (ambos) |
+| Versión de DB / nuevas stores | Agregar una migración en [database.js](../src/shared/infrastructure/indexeddb/database.js); su inclusión en backup se deriva de la definición de store. |
 
 ---
 
 ## ⚠️ Convenciones Críticas
 
-1. **DB_VERSION sincronizada** — Cualquier cambio en `db.js` (versión/stores) requiere actualizar `backupService.js`.
+1. **Migraciones IndexedDB explícitas** — Todo cambio de esquema requiere una migración en `database.js`; las stores respaldables se derivan de sus definiciones.
 2. **Precios siempre en USD** — La conversión a Bs se hace al cobrar con la tasa activa.
 3. **PIN siempre como hash SHA-256** — Nunca persistir en texto plano.
 4. **Pagos mixtos soportados** — No eliminar la flexibilidad de Pago Móvil + Efectivo + Divisa + Punto.
