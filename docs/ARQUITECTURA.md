@@ -19,10 +19,11 @@
 
 - **Estado:** el slice contiene componentes, casos de uso, reglas de dominio, puerto de repositorio, adaptador IndexedDB y datos semilla. `App.jsx` inyecta los casos de uso; los componentes no dependen del composition root global.
 - **Flujos integrados:** productos, categorías y ramos usan los casos de uso del slice. Ramos Comerciales está disponible desde Configuración y el menú lateral; la selección inicial carga ramos activos desde IndexedDB y siembra los predeterminados si faltan. No se permite eliminar categorías con productos asociados ni ramos referenciados por productos/categorías o asignados a la empresa.
-- **Base compartida:** la conexión y las migraciones de IndexedDB permanecen en infraestructura compartida. `src/data/products.js` y `src/data/ramos.js` se conservan como reexportaciones de compatibilidad hacia los datos del slice.
+- **Base compartida:** la conexión y las migraciones de IndexedDB permanecen en infraestructura compartida. Los datos semilla y el CRUD específico pertenecen al slice `catalog`.
 - **Validación de esta integración:** pruebas enfocadas de Catálogo: 10/10 aprobadas; `npm run build` aprobado.
 - **Hito de reorganización del catálogo:** commit `6f5df02` (`refactor: organizar slice de catálogo e IndexedDB compartido`).
 - **Punto de partida de esta migración:** commit `629a2c9` (`refactor: agregar migraciones IndexedDB explícitas`).
+- **LAST COMMIT:** `9a3352758504865419dd42dc56defca75813cab9` (`feat: completar integración de catálogo hexagonal`).
 - **Para retomar en un chat nuevo:** «Sigamos con la feature `catalog` de Frutería; revisa la sección “Continuidad: feature catalog” en docs/ARQUITECTURA.md para el estado actual».
 
 ---
@@ -93,13 +94,11 @@
 
 | Archivo | Función | Stores IndexedDB |
 |---------|---------|------------------|
-| [db.js](../src/utils/db.js) | CRUD heredado de productos, ventas y registros de backup; conserva exports de compatibilidad para la apertura de DB. | `products`, `sales`, `backup_registry` |
+| [db.js](../src/utils/db.js) | Operaciones de ventas y registros de backup; conserva exports de compatibilidad para abrir la DB. El CRUD de productos está en `features/catalog`. | `sales`, `backup_registry` |
 | [inventory.js](../src/utils/inventory.js) | Fachadas de compatibilidad para consumidores heredados; no accede directamente a IndexedDB. | — |
 | [stockAlerts.js](../src/utils/stockAlerts.js) | Fachada de compatibilidad para el cálculo de alertas de stock del dominio. | — |
 | [dashboard.js](../src/utils/dashboard.js) | Fachada de compatibilidad para combinar métricas de dominio con alertas e inventario del dashboard. | — |
 | [dateRange.js](../src/utils/dateRange.js) | `calcularRango` (presets Ayer/Hoy/Semana/Mes) y `rangoAIntervalo` para filtros de reportes. | — |
-| [categories.js](../src/utils/categories.js) | CRUD de categorías. `seedCategories`, `getCategoriesByRamo`. | `categories` |
-| [ramos.js](../src/utils/ramos.js) | CRUD de ramos comerciales. | `ramos` |
 | [backupService.js](../src/utils/backupService.js) | Export/import de stores respaldables y localStorage usando `backupSchema.js`. | — |
 | [logService.js](../src/utils/logService.js) | Fachada de compatibilidad para los casos de uso de logs. | — |
 | [format.js](../src/utils/format.js) | `formatCurrency` (Bs/USD, locale Venezuela), `formatQty` (kg/unidad). | — |
@@ -173,8 +172,6 @@
 
 | Archivo | Función |
 |---------|---------|
-| [data/ramos.js](../src/data/ramos.js) | Reexporta el catálogo semilla de ramos desde `features/catalog`. |
-| [data/products.js](../src/data/products.js) | Reexporta los productos semilla desde `features/catalog`. |
 
 ---
 
@@ -213,9 +210,9 @@
 
 | Store | Propósito | CRUD desde |
 |-------|-----------|-----------|
-| `products` | Catálogo de productos (precio USD, `um`, `ramoId`). | [Products.jsx](../src/features/catalog/components/Products.jsx), [db.js](../src/utils/db.js) |
-| `categories` | Categorías con ícono y `ramoId`. | [Categories.jsx](../src/features/catalog/components/Categories.jsx), [categories.js](../src/utils/categories.js) |
-| `ramos` | Ramos comerciales. | [RamosComerciales.jsx](../src/features/catalog/components/RamosComerciales.jsx), [ramos.js](../src/utils/ramos.js) |
+| `products` | Catálogo de productos (precio USD, `um`, `ramoId`). | [Products.jsx](../src/features/catalog/components/Products.jsx), [indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) |
+| `categories` | Categorías con ícono y `ramoId`. | [Categories.jsx](../src/features/catalog/components/Categories.jsx), [indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) |
+| `ramos` | Ramos comerciales. | [RamosComerciales.jsx](../src/features/catalog/components/RamosComerciales.jsx), [indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) |
 | `sales` | Ventas realizadas (cabecera + items). | [App.jsx](../src/App.jsx) (al cobrar), [db.js](../src/utils/db.js) |
 | `stock_movements` | Historial de movimientos de stock (`entrada`, `merma`, `ajuste`, `venta`). | [Inventory.jsx](../src/components/Inventory.jsx), [App.jsx](../src/App.jsx) (al cobrar), [inventory.js](../src/utils/inventory.js) |
 | `historico_tasas` | Historial de tasas BCV registradas. | [manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js) |

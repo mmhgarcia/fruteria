@@ -4,16 +4,11 @@ import {
   CATALOGO_RAMOS as catalogRamos,
   getRamoPorId as getCatalogRamoPorId,
 } from '../src/features/catalog/data/catalogRamos'
-import { defaultProducts as legacyProducts } from '../src/data/products'
-import {
-  CATALOGO_RAMOS as legacyRamos,
-  getRamoPorId as legacyGetRamoPorId,
-} from '../src/data/ramos'
 
 describe('catalog seed data compatibility', () => {
-  it('keeps legacy data imports as aliases to the catalog-owned sources', () => {
-    expect(legacyProducts).toBe(catalogProducts)
-    expect(legacyRamos).toBe(catalogRamos)
-    expect(legacyGetRamoPorId).toBe(getCatalogRamoPorId)
+  it('exposes catalog-owned seed data', () => {
+    expect(catalogProducts.length).toBeGreaterThan(0)
+    expect(catalogRamos.length).toBeGreaterThan(0)
+    expect(getCatalogRamoPorId('fruteria')).toBe(catalogRamos[0])
   })
 })
