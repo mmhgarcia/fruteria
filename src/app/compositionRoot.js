@@ -1,5 +1,7 @@
 import { createIndexedDbSalesRepository } from '../features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository'
 import { createCheckoutFeature } from '../features/checkout/createCheckoutFeature'
+import { createIndexedDbSalesReportsRepository } from '../features/reports/adapters/persistence/indexeddb/indexedDbSalesReportsRepository'
+import { createReportsFeature } from '../features/reports/createReportsFeature'
 import { createInventoryFeature } from '../features/inventory/createInventoryFeature'
 import { createIndexedDbCatalogRepository } from '../features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository'
 import { createIndexedDbExchangeRateRepository } from '../adapters/persistence/indexeddb/indexedDbExchangeRateRepository'
@@ -28,12 +30,6 @@ import {
   createSeedCatalogRamos,
   createDeleteCatalogRamo,
 } from '../features/catalog/application/use-cases/catalogRamos'
-import {
-  createGetSalesSummaryReport,
-  createGetBestSellingReport,
-  createGetDailyTicketsReport,
-  createGetDashboardSalesReport,
-} from '../application/use-cases/getSalesReports'
 import {
   createAddExchangeRate,
   createDeleteExchangeRate,
@@ -64,6 +60,7 @@ import { createHashAdminPin, createVerifyAdminPin } from '../application/use-cas
 import { SYSTEM_LOG_TYPES } from '../domain/security/systemLog'
 
 const salesRepository = createIndexedDbSalesRepository()
+const reportsRepository = createIndexedDbSalesReportsRepository()
 export const inventoryUseCases = createInventoryFeature()
 const catalogRepository = createIndexedDbCatalogRepository()
 const exchangeRateRepository = createIndexedDbExchangeRateRepository()
@@ -76,10 +73,7 @@ const pinHasher = createWebCryptoPinHasher()
 
 export const checkoutUseCases = createCheckoutFeature({ salesRepository })
 export const { confirmSale } = checkoutUseCases
-export const getSalesSummaryReport = createGetSalesSummaryReport({ salesRepository })
-export const getBestSellingReport = createGetBestSellingReport({ salesRepository })
-export const getDailyTicketsReport = createGetDailyTicketsReport({ salesRepository })
-export const getDashboardSalesReport = createGetDashboardSalesReport({ salesRepository })
+export const reportsUseCases = createReportsFeature({ reportsRepository })
 export const {
   registerInventoryMovement,
   deductStockForSale,

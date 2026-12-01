@@ -1,16 +1,28 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createReportsFeature } from '../src/features/reports'
 import {
   createGetBestSellingReport,
   createGetDailyTicketsReport,
   createGetDashboardSalesReport,
   createGetSalesSummaryReport,
-} from '../src/application/use-cases/getSalesReports'
+} from '../src/features/reports/application/use-cases/getSalesReports'
 
 describe('sales report use cases', () => {
+  it('assembles report use cases behind the feature API and injected repository', async () => {
+    const sale = { totalUSD: 4, totalBS: 146, items: [] }
+    const reportsRepository = { getByDateRange: vi.fn().mockResolvedValue([sale]) }
+    const reports = createReportsFeature({ reportsRepository })
+
+    await expect(reports.getSalesSummaryReport({
+      start: new Date('2026-12-01T00:00:00'),
+      end: new Date('2026-12-01T23:59:59'),
+    })).resolves.toMatchObject({ totalVentas: 1, totalUSD: 4, totalBS: 146 })
+  })
+
   it('queries the repository and returns a calculated sales summary', async () => {
     const sales = [{ totalUSD: 4, totalBS: 146, items: [] }]
-    const salesRepository = { getByDateRange: vi.fn().mockResolvedValue(sales) }
-    const getReport = createGetSalesSummaryReport({ salesRepository })
+    const reportsRepository = { getByDateRange: vi.fn().mockResolvedValue(sales) }
+    const getReport = createGetSalesSummaryReport({ reportsRepository })
     const start = new Date('2026-12-01T00:00:00')
     const end = new Date('2026-12-01T23:59:59')
 
@@ -19,7 +31,7 @@ describe('sales report use cases', () => {
       totalUSD: 4,
       totalBS: 146,
     })
-    expect(salesRepository.getByDateRange).toHaveBeenCalledWith(start, end)
+    expect(reportsRepository.getByDateRange).toHaveBeenCalledWith(start, end)
   })
 
   it('exposes use cases for ranking, daily tickets, and dashboard report data', async () => {
@@ -29,15 +41,15 @@ describe('sales report use cases', () => {
       totalBS: 109.5,
       items: [{ id: 1, name: 'Manzana', qty: 1, totalUSD: 3 }],
     }
-    const salesRepository = { getByDateRange: vi.fn().mockResolvedValue([sale]) }
+    const reportsRepository = { getByDateRange: vi.fn().mockResolvedValue([sale]) }
     const start = new Date('2026-12-01T00:00:00')
     const end = new Date('2026-12-01T23:59:59')
 
-    await expect(createGetBestSellingReport({ salesRepository })({ start, end }))
+    await expect(createGetBestSellingReport({ reportsRepository })({ start, end }))
       .resolves.toMatchObject({ totalProductos: 1, top1: { nombre: 'Manzana' } })
-    await expect(createGetDailyTicketsReport({ salesRepository })({ start, end }))
+    await expect(createGetDailyTicketsReport({ reportsRepository })({ start, end }))
       .resolves.toMatchObject({ sales: [sale], totalUSD: 3, totalBS: 109.5 })
-    await expect(createGetDashboardSalesReport({ salesRepository })({ start, end }))
+    await expect(createGetDashboardSalesReport({ reportsRepository })({ start, end }))
       .resolves.toMatchObject({
         kpis: { ventasUSD: 3, tickets: 1 },
         top: [{ name: 'Manzana' }],
@@ -45,8 +57,8 @@ describe('sales report use cases', () => {
   })
 
   it('rejects invalid date ranges before querying storage', async () => {
-    const salesRepository = { getByDateRange: vi.fn() }
-    const getReport = createGetSalesSummaryReport({ salesRepository })
+    const reportsRepository = { getByDateRange: vi.fn() }
+    const getReport = createGetSalesSummaryReport({ reportsRepository })
 
     await expect(getReport({ start: new Date(Number.NaN), end: new Date() }))
       .rejects.toThrow(/Fecha inicial/)
@@ -54,6 +66,6 @@ describe('sales report use cases', () => {
       start: new Date('2026-12-02T00:00:00'),
       end: new Date('2026-12-01T00:00:00'),
     })).rejects.toThrow(/anterior/)
-    expect(salesRepository.getByDateRange).not.toHaveBeenCalled()
+    expect(reportsRepository.getByDateRange).not.toHaveBeenCalled()
   })
 })

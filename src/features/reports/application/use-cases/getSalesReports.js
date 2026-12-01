@@ -3,9 +3,9 @@ import {
   calculateBestSellingProducts,
   calculateDailyTickets,
   calculateDashboardSales,
-} from '../../domain/sales/salesReports'
+} from '../../domain/salesReports'
 
-function createSalesReportQuery({ salesRepository, calculate }) {
+function createSalesReportQuery({ reportsRepository, calculate }) {
   return async function getReport({ start, end }) {
     if (!(start instanceof Date) || !Number.isFinite(start.getTime())) {
       throw new Error('Fecha inicial inválida')
@@ -15,7 +15,7 @@ function createSalesReportQuery({ salesRepository, calculate }) {
     }
     if (start > end) throw new Error('La fecha inicial debe ser anterior a la fecha final')
 
-    const sales = await salesRepository.getByDateRange(start, end)
+    const sales = await reportsRepository.getByDateRange(start, end)
     return calculate(sales)
   }
 }

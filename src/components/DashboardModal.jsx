@@ -1,7 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { getCatalogProducts, getDashboardSalesReport } from '../app/compositionRoot'
-import { calculateStockAlerts } from '../features/inventory'
-import { calcularRango, rangoAIntervalo } from '../utils/dateRange'
+import { calcularRango, rangoAIntervalo } from '../features/reports'
 import { formatCurrency } from '../utils/format'
 import './DashboardModal.css'
 
@@ -21,6 +19,9 @@ export default function DashboardModal({
   companyName,
   mostrarAlInicio,
   onToggleInicio,
+  getCatalogProducts,
+  getDashboardSalesReport,
+  calculateStockAlerts,
   getInventoryValuation,
 }) {
   const [data, setData] = useState(null)
@@ -55,7 +56,7 @@ export default function DashboardModal({
     }
     cargar()
     return () => { cancelled = true }
-  }, [preset, ramoId])
+  }, [preset, ramoId, getCatalogProducts, getDashboardSalesReport, calculateStockAlerts, getInventoryValuation])
 
   const totalTopUSD = useMemo(
     () => (data?.top ? data.top.reduce((s, p) => s + p.totalUSD, 0) : 0),

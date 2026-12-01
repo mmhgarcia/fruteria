@@ -1,4 +1,4 @@
-// filepath: src/utils/dateRange.js
+// filepath: src/features/reports/domain/dateRange.js
 // Utilidades de cálculo de rangos de fechas y conversión a intervalos.
 // Reutilizadas por los reportes con presets (Hoy / Semana / Mes).
 

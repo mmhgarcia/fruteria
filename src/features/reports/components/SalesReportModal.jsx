@@ -1,8 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
-import { getSalesSummaryReport } from '../app/compositionRoot'
-import { calcularRango, rangoAIntervalo } from '../utils/dateRange'
-import { formatCurrency, formatQty } from '../utils/format'
-import { exportarPDF, descargarPDF, compartirPDF } from '../utils/pdfExport'
+import { calcularRango, rangoAIntervalo } from '../domain/dateRange'
+import { formatCurrency, formatQty } from '../../../utils/format'
+import { exportarPDF, descargarPDF, compartirPDF } from '../../../utils/pdfExport'
 import './SalesReportModal.css'
 
 // ═══════════════════════════════════════════════════════════
@@ -13,7 +12,7 @@ import './SalesReportModal.css'
 const PRESETS = ['Ayer', 'Hoy', 'Semana', 'Mes']
 const PRODUCTOS_POR_PAGINA = 8
 
-export default function SalesReportModal({ onClose, companyName }) {
+export default function SalesReportModal({ onClose, companyName, getSalesSummaryReport }) {
   const rangoInicial = calcularRango('Hoy')
   const [fechaDesde, setFechaDesde] = useState(rangoInicial.desde)
   const [fechaHasta, setFechaHasta] = useState(rangoInicial.hasta)
@@ -60,7 +59,7 @@ export default function SalesReportModal({ onClose, companyName }) {
     return () => {
       cancelled = true
     }
-  }, [fechaDesde, fechaHasta])
+  }, [fechaDesde, fechaHasta, getSalesSummaryReport])
 
   // Secciones colapsables: solo Dashboard abierto por defecto
   const [openSections, setOpenSections] = useState({

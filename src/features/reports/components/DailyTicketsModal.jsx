@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { getDailyTicketsReport } from '../app/compositionRoot'
-import { formatCurrency } from '../utils/format'
+import { formatCurrency } from '../../../utils/format'
 import './DailyTicketsModal.css'
 
 function toDateStr(d) {
@@ -28,7 +27,7 @@ function getPaymentMethod(sale) {
   return 'N/A'
 }
 
-export default function DailyTicketsModal({ onClose, companyName, tasa }) {
+export default function DailyTicketsModal({ onClose, companyName, tasa, getDailyTicketsReport }) {
   const [ventas, setVentas] = useState([])
   const [totales, setTotales] = useState({ totalUSD: 0, totalBS: 0 })
   const [cargando, setCargando] = useState(true)
@@ -39,7 +38,7 @@ export default function DailyTicketsModal({ onClose, companyName, tasa }) {
     if (modalRef.current) {
       modalRef.current.scrollTop = 0
     }
-  }, [])
+  }, [getDailyTicketsReport])
 
   useEffect(() => {
     let cancelled = false

@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import 'fake-indexeddb/auto'
 import {
-  getDailyTicketsReport,
-  getSalesSummaryReport,
+  reportsUseCases,
 } from '../src/app/compositionRoot'
-import { openDB } from '../src/utils/db'
+import { openDB } from '../src/shared/infrastructure/indexeddb/database'
+
+const { getDailyTicketsReport, getSalesSummaryReport } = reportsUseCases
 
 function completeTransaction(tx) {
   return new Promise((resolve, reject) => {

@@ -23,7 +23,7 @@
 - **Validación de esta integración:** pruebas enfocadas de Catálogo: 10/10 aprobadas; `npm run build` aprobado.
 - **Hito de reorganización del catálogo:** commit `6f5df02` (`refactor: organizar slice de catálogo e IndexedDB compartido`).
 - **Punto de partida de esta migración:** commit `629a2c9` (`refactor: agregar migraciones IndexedDB explícitas`).
-- **Último commit del repositorio:** `911e846` (`refactor: organizar slice de inventario`). El último hito específico de Catálogo sigue siendo `4494b66`.
+- **Último commit del repositorio:** `f9802aa` (`refactor: organizar slice checkout`). El último hito específico de Catálogo sigue siendo `4494b66`.
 - **Para retomar en un chat nuevo:** «Sigamos con la feature `catalog` de Frutería; revisa la sección “Continuidad: feature catalog” en docs/ARQUITECTURA.md para el estado actual».
 
 ---
@@ -40,9 +40,17 @@
 
 - **Estado:** UI, dominio, hook del carrito, caso de uso, puerto y adaptador están agrupados bajo `src/features/checkout`; `App.jsx` coordina el flujo con catálogo e inventario.
 - **Alcance:** selección de productos, carrito persistido en `fruteria-cart`, pagos mixtos, confirmación de venta y ticket.
-- **Integración:** la confirmación conserva una transacción atómica para venta, stock e historial. Los reportes siguen separados y reutilizan el repositorio para consultar ventas.
+- **Integración:** la confirmación conserva una transacción atómica para venta, stock e historial. Reports realiza consultas de lectura mediante su propio adaptador.
 - **Persistencia:** reutiliza IndexedDB compartido; no cambia el esquema ni las claves locales.
 - **Validación del corte:** 30 pruebas enfocadas aprobadas en cálculos, pagos, dominio, confirmación, persistencia atómica y consulta de ventas.
+
+## 🔄 Continuidad: feature `reports`
+
+- **Estado:** dominio, casos de uso, puerto, adaptador IndexedDB y modales de reportes están agrupados bajo `src/features/reports`.
+- **Independencia:** Reports define su propio repositorio de consultas de solo lectura y no depende del repositorio de escritura de Checkout. Ambos usan la infraestructura IndexedDB compartida.
+- **Dashboard:** `DashboardModal` permanece como compositor de la aplicación porque combina ventas, Catálogo e Inventario; recibe los casos de uso mediante inyección.
+- **Persistencia:** consultas de la store `sales`; sin cambios al esquema IndexedDB ni a los datos.
+- **Validación del corte:** 11 pruebas enfocadas aprobadas para API de feature, cálculos, casos de uso, consulta IndexedDB y rangos de fecha.
 
 ---
 
@@ -99,10 +107,7 @@
 
 | Componente | Función |
 |------------|---------|
-| [SalesReportModal.jsx](../src/components/SalesReportModal.jsx) | Resumen de ventas por rango de fechas. |
-| [BestSellingProductsModal.jsx](../src/components/BestSellingProductsModal.jsx) | Ranking de productos más vendidos. |
-| [DailyTicketsModal.jsx](../src/components/DailyTicketsModal.jsx) | Listado de tickets emitidos en el día. |
-| [DashboardModal.jsx](../src/components/DashboardModal.jsx) | Dashboard con KPIs del día (ventas USD/Bs, tickets, ticket promedio), pestañas Hoy/Semana/Mes, alertas de stock, valor del inventario y top productos. |
+| [DashboardModal.jsx](../src/components/DashboardModal.jsx) | Compositor de KPIs y top de ventas con alertas y valoración de Inventario; recibe dependencias por inyección. |
 | [BackupModal.jsx](../src/components/BackupModal.jsx) | Exportar/importar backup completo (todas las stores IndexedDB). |
 | [LogsViewerModal.jsx](../src/components/LogsViewerModal.jsx) | Visor fullscreen de logs (filtros por tipo, búsqueda, marcar leídas, limpiar) mediante casos de uso. |
 
@@ -114,7 +119,6 @@
 |---------|---------|------------------|
 | [db.js](../src/utils/db.js) | Operaciones de ventas y registros de backup; conserva exports de compatibilidad para abrir la DB. El CRUD de productos está en `features/catalog`. | `sales`, `backup_registry` |
 | [dashboard.js](../src/utils/dashboard.js) | Fachada de compatibilidad para combinar métricas de dominio con alertas e inventario del dashboard. | — |
-| [dateRange.js](../src/utils/dateRange.js) | `calcularRango` (presets Ayer/Hoy/Semana/Mes) y `rangoAIntervalo` para filtros de reportes. | — |
 | [backupService.js](../src/utils/backupService.js) | Export/import de stores respaldables y localStorage usando `backupSchema.js`. | — |
 | [logService.js](../src/utils/logService.js) | Fachada de compatibilidad para los casos de uso de logs. | — |
 | [format.js](../src/utils/format.js) | `formatCurrency` (Bs/USD, locale Venezuela), `formatQty` (kg/unidad). | — |
@@ -136,8 +140,10 @@
 | [features/inventory/domain/stockPolicy.js](../src/features/inventory/domain/stockPolicy.js) | Clasificación de stock y reglas puras asociadas. |
 | [features/inventory/domain/inventoryMovement.js](../src/features/inventory/domain/inventoryMovement.js) | Reglas de movimientos, stock resultante y valoración de costos. |
 | [features/inventory/domain/inventoryValuation.js](../src/features/inventory/domain/inventoryValuation.js) | Cálculo puro del inventario valorizado, agrupación por categoría y filtro por ramo. |
-| [domain/sales/salesReports.js](../src/domain/sales/salesReports.js) | Cálculos puros del resumen de ventas, ranking, tickets diarios y métricas del dashboard. |
-| [features/checkout/application/ports/salesRepository.js](../src/features/checkout/application/ports/salesRepository.js) | Contrato de persistencia/consulta de ventas y confirmación transaccional. |
+| [features/reports/domain/salesReports.js](../src/features/reports/domain/salesReports.js) | Cálculos puros del resumen de ventas, ranking, tickets diarios y métricas del dashboard. |
+| [features/reports/domain/dateRange.js](../src/features/reports/domain/dateRange.js) | Presets y conversión de rangos de fecha usados por Reportes. |
+| [features/checkout/application/ports/salesRepository.js](../src/features/checkout/application/ports/salesRepository.js) | Contrato de persistencia y confirmación transaccional de ventas. |
+| [features/reports/application/ports/reportsQueryRepository.js](../src/features/reports/application/ports/reportsQueryRepository.js) | Puerto de consulta de ventas por rango para Reportes. |
 | [features/inventory/application/ports/inventoryRepository.js](../src/features/inventory/application/ports/inventoryRepository.js) | Contrato del puerto de movimientos de inventario. |
 | [features/inventory/application/ports/inventorySettingsRepository.js](../src/features/inventory/application/ports/inventorySettingsRepository.js) | Contrato para consultar la política de valoración activa. |
 | [features/checkout/application/use-cases/confirmSale.js](../src/features/checkout/application/use-cases/confirmSale.js) | Construye la venta con el dominio y coordina su confirmación. |
@@ -146,8 +152,9 @@
 | [features/inventory/application/use-cases/getInventoryMovements.js](../src/features/inventory/application/use-cases/getInventoryMovements.js) | Consulta historial reciente o por producto y coordina la operación de descuento heredada. |
 | [features/inventory/application/use-cases/setInventoryMinimumStock.js](../src/features/inventory/application/use-cases/setInventoryMinimumStock.js) | Valida y actualiza el stock mínimo de un producto. |
 | [features/inventory/application/use-cases/getInventoryValuation.js](../src/features/inventory/application/use-cases/getInventoryValuation.js) | Obtiene productos y política de valoración y construye el reporte. |
-| [application/use-cases/getSalesReports.js](../src/application/use-cases/getSalesReports.js) | Consulta ventas por rango y prepara resumen, ranking, tickets diarios o métricas del dashboard. |
-| [features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository.js](../src/features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository.js) | Implementa la transacción atómica de venta y la consulta de ventas por rango en IndexedDB. |
+| [features/reports/application/use-cases/getSalesReports.js](../src/features/reports/application/use-cases/getSalesReports.js) | Consulta ventas por rango y prepara resumen, ranking, tickets diarios o métricas del dashboard. |
+| [features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository.js](../src/features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository.js) | Implementa la transacción atómica de venta, stock e historial en IndexedDB. |
+| [features/reports/adapters/persistence/indexeddb/indexedDbSalesReportsRepository.js](../src/features/reports/adapters/persistence/indexeddb/indexedDbSalesReportsRepository.js) | Consulta ventas por rango en modo de solo lectura. |
 | [features/inventory/adapters/persistence/indexeddb/indexedDbInventoryRepository.js](../src/features/inventory/adapters/persistence/indexeddb/indexedDbInventoryRepository.js) | Consulta productos/historial y persiste entradas, ajustes, mermas y descuentos de stock en IndexedDB. |
 | [features/inventory/adapters/storage/localStorage/inventorySettingsRepository.js](../src/features/inventory/adapters/storage/localStorage/inventorySettingsRepository.js) | Lee la política de valoración desde la configuración local. |
 | [domain/tasa/exchangeRate.js](../src/domain/tasa/exchangeRate.js) | Normaliza y valida las tasas BCV y la tasa activa. |
@@ -229,10 +236,22 @@
 | [features/checkout/hooks/useCheckoutCart.js](../src/features/checkout/hooks/useCheckoutCart.js) | Estado del carrito persistido en `fruteria-cart` y operaciones sobre sus items. |
 | [features/checkout/domain/](../src/features/checkout/domain) | Totales, fotografía de venta y cálculos puros de pagos mixtos. |
 | [features/checkout/application/use-cases/confirmSale.js](../src/features/checkout/application/use-cases/confirmSale.js) | Coordina la creación de la venta y su persistencia atómica. |
-| [features/checkout/application/ports/salesRepository.js](../src/features/checkout/application/ports/salesRepository.js) | Contrato de persistencia de venta y consulta por rango usada por reportes. |
+| [features/checkout/application/ports/salesRepository.js](../src/features/checkout/application/ports/salesRepository.js) | Contrato de persistencia de venta y confirmación transaccional. |
 | [features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository.js](../src/features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository.js) | Persiste la venta, el descuento de stock y el movimiento en una transacción. |
 | [features/checkout/createCheckoutFeature.js](../src/features/checkout/createCheckoutFeature.js) | Ensambla el caso de uso de confirmación con el repositorio. |
 | [features/checkout/index.js](../src/features/checkout/index.js) | API pública de presentación, carrito y reglas de checkout. |
+
+#### `reports/` — Análisis y consultas de ventas
+
+| Archivo / carpeta | Función |
+|-------------------|---------|
+| [features/reports/components/](../src/features/reports/components) | Modales de resumen, productos más vendidos y tickets diarios; reciben casos de uso por inyección. |
+| [features/reports/domain/](../src/features/reports/domain) | Cálculos puros de reportes y rangos de fecha. |
+| [features/reports/application/use-cases/](../src/features/reports/application/use-cases) | Consultas de resumen, ranking, tickets y métricas de ventas para el dashboard. |
+| [features/reports/application/ports/reportsQueryRepository.js](../src/features/reports/application/ports/reportsQueryRepository.js) | Contrato de solo lectura para consultar ventas por rango. |
+| [features/reports/adapters/persistence/indexeddb/indexedDbSalesReportsRepository.js](../src/features/reports/adapters/persistence/indexeddb/indexedDbSalesReportsRepository.js) | Implementación IndexedDB del puerto de consulta de Reportes, independiente del repositorio de escritura de Checkout. |
+| [features/reports/createReportsFeature.js](../src/features/reports/createReportsFeature.js) | Ensambla los casos de uso con el repositorio de consultas inyectado. |
+| [features/reports/index.js](../src/features/reports/index.js) | API pública de componentes, cálculos, rangos y ensamblaje de Reportes. |
 
 #### `TasaBcv/` — Histórico de tasas BCV
 
@@ -251,7 +270,7 @@
 | `products` | Catálogo de productos (precio USD, `um`, `ramoId`). | [Products.jsx](../src/features/catalog/components/Products.jsx), [indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) |
 | `categories` | Categorías con ícono y `ramoId`. | [Categories.jsx](../src/features/catalog/components/Categories.jsx), [indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) |
 | `ramos` | Ramos comerciales. | [RamosComerciales.jsx](../src/features/catalog/components/RamosComerciales.jsx), [indexedDbCatalogRepository.js](../src/features/catalog/adapters/persistence/indexeddb/indexedDbCatalogRepository.js) |
-| `sales` | Ventas realizadas (cabecera + items). | [confirmSale.js](../src/features/checkout/application/use-cases/confirmSale.js), [indexedDbSalesRepository.js](../src/features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository.js) |
+| `sales` | Ventas realizadas (cabecera + items); Reportes solo consulta. | [confirmSale.js](../src/features/checkout/application/use-cases/confirmSale.js), [indexedDbSalesRepository.js](../src/features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository.js), [indexedDbSalesReportsRepository.js](../src/features/reports/adapters/persistence/indexeddb/indexedDbSalesReportsRepository.js) |
 | `stock_movements` | Historial de movimientos de stock (`entrada`, `merma`, `ajuste`, `venta`). | [Inventory.jsx](../src/features/inventory/components/Inventory.jsx), [App.jsx](../src/App.jsx) (al cobrar) |
 | `historico_tasas` | Historial de tasas BCV registradas. | [manageExchangeRates.js](../src/application/use-cases/manageExchangeRates.js), [indexedDbExchangeRateRepository.js](../src/adapters/persistence/indexeddb/indexedDbExchangeRateRepository.js) |
 | `logs` | Eventos del sistema (INFO/WARNING/ERROR/FATAL/ALERT). | [manageSystemLogs.js](../src/application/use-cases/manageSystemLogs.js), [indexedDbSystemLogRepository.js](../src/adapters/persistence/indexeddb/indexedDbSystemLogRepository.js) |
@@ -287,9 +306,9 @@
 | Método de valoración de inventario (configurable) | [SettingsModal.jsx](../src/components/SettingsModal.jsx), [inventoryMovement.js](../src/features/inventory/domain/inventoryMovement.js), [getInventoryValuationMethod.js](../src/features/inventory/application/use-cases/getInventoryValuationMethod.js) |
 | Cambiar o agregar tipo de log | [systemLog.js](../src/domain/security/systemLog.js), [manageSystemLogs.js](../src/application/use-cases/manageSystemLogs.js), [LogsViewerModal.jsx](../src/components/LogsViewerModal.jsx) |
 | Backup / restaurar datos | [BackupModal.jsx](../src/components/BackupModal.jsx), [backupService.js](../src/utils/backupService.js) |
-| Reportes / PDFs | [SalesReportModal.jsx](../src/components/SalesReportModal.jsx), [pdfExport.js](../src/utils/pdfExport.js) |
-| Dashboard del día (KPIs, top, valor inventario) | [DashboardModal.jsx](../src/components/DashboardModal.jsx), [dashboard.js](../src/utils/dashboard.js), [dateRange.js](../src/utils/dateRange.js) |
-| Consultas y cálculos de reportes de ventas | [getSalesReports.js](../src/application/use-cases/getSalesReports.js), [salesReports.js](../src/domain/sales/salesReports.js), [indexedDbSalesRepository.js](../src/features/checkout/adapters/persistence/indexeddb/indexedDbSalesRepository.js) |
+| Reportes / PDFs | [SalesReportModal.jsx](../src/features/reports/components/SalesReportModal.jsx), [BestSellingProductsModal.jsx](../src/features/reports/components/BestSellingProductsModal.jsx), [DailyTicketsModal.jsx](../src/features/reports/components/DailyTicketsModal.jsx), [pdfExport.js](../src/utils/pdfExport.js) |
+| Dashboard del día (KPIs, top, valor inventario) | [DashboardModal.jsx](../src/components/DashboardModal.jsx), [dashboard.js](../src/utils/dashboard.js), [dateRange.js](../src/features/reports/domain/dateRange.js) |
+| Consultas y cálculos de reportes de ventas | [getSalesReports.js](../src/features/reports/application/use-cases/getSalesReports.js), [salesReports.js](../src/features/reports/domain/salesReports.js), [indexedDbSalesReportsRepository.js](../src/features/reports/adapters/persistence/indexeddb/indexedDbSalesReportsRepository.js) |
 | Resumen de stock al tocar el badge del Header | [StockAlertModal.jsx](../src/features/inventory/components/StockAlertModal.jsx), [stockPolicy.js](../src/features/inventory/domain/stockPolicy.js) |
 | Inventario valorizado (valor del stock) | [InventoryValuationModal.jsx](../src/features/inventory/components/InventoryValuationModal.jsx), [getInventoryValuation.js](../src/features/inventory/application/use-cases/getInventoryValuation.js) |
 | Colores / tema | [App.jsx](../src/App.jsx) (lee `bgColor`/`textColor`), [SettingsModal.jsx](../src/components/SettingsModal.jsx) |

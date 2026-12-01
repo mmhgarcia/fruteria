@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { calcularRango } from '../src/utils/dateRange'
+import { calcularRango } from '../src/features/reports/domain/dateRange'
 
 describe('calcularRango', () => {
   afterEach(() => vi.useRealTimers())

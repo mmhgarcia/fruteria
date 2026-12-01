@@ -1,12 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
-import { getBestSellingReport } from '../app/compositionRoot'
-import { calcularRango, rangoAIntervalo } from '../utils/dateRange'
-import { formatCurrency, formatQty } from '../utils/format'
+import { calcularRango, rangoAIntervalo } from '../domain/dateRange'
+import { formatCurrency, formatQty } from '../../../utils/format'
 import {
   exportarBestSellingPDF,
   descargarBestSellingPDF,
   compartirBestSellingPDF,
-} from '../utils/pdfExport'
+} from '../../../utils/pdfExport'
 import './BestSellingProductsModal.css'
 
 // ═══════════════════════════════════════════════════════════
@@ -17,7 +16,7 @@ const PRESETS = ['Hoy', 'Semana', 'Mes']
 const TOP_POR_PAGINA = 10
 const MEDALLAS = ['🥇', '🥈', '🥉']
 
-export default function BestSellingProductsModal({ onClose, companyName }) {
+export default function BestSellingProductsModal({ onClose, companyName, getBestSellingReport }) {
   const rangoInicial = calcularRango('Hoy')
   const [fechaDesde, setFechaDesde] = useState(rangoInicial.desde)
   const [fechaHasta, setFechaHasta] = useState(rangoInicial.hasta)
@@ -61,7 +60,7 @@ export default function BestSellingProductsModal({ onClose, companyName }) {
     return () => {
       cancelled = true
     }
-  }, [fechaDesde, fechaHasta])
+  }, [fechaDesde, fechaHasta, getBestSellingReport])
 
   const { ranking, totalProductos, totalUnidades, totalIngresos, top1 } = reporte
 

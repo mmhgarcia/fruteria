@@ -9,7 +9,6 @@
  *   faltantes: Array,
  *   alertas: Array
  * }>} confirmSale
- * @property {(start: Date, end: Date) => Promise<object[]>} getByDateRange
  */
 
 export {}

@@ -15,9 +15,11 @@ import SettingsModal from './components/SettingsModal'
 import PinPrompt from './components/PinPrompt'
 import RamoSetup from './components/RamoSetup'
 import TasaBcv from './features/TasaBcv/components/TasaBcv'
-import SalesReportModal from './components/SalesReportModal'
-import BestSellingProductsModal from './components/BestSellingProductsModal'
-import DailyTicketsModal from './components/DailyTicketsModal'
+import {
+  BestSellingProductsModal,
+  DailyTicketsModal,
+  SalesReportModal,
+} from './features/reports'
 import InventoryValuationModal from './features/inventory/components/InventoryValuationModal'
 import DashboardModal from './components/DashboardModal'
 import LogsViewerModal from './components/LogsViewerModal'
@@ -36,6 +38,7 @@ import {
   getCatalogProducts,
   getUnreadAlertCount,
   inventoryUseCases,
+  reportsUseCases,
   isAdminSessionActive,
   markAlertsRead,
   seedCatalogProducts,
@@ -569,6 +572,7 @@ function App() {
       {showSalesReport && (
         <SalesReportModal
           companyName={settings.companyName}
+          getSalesSummaryReport={reportsUseCases.getSalesSummaryReport}
           onClose={() => setShowSalesReport(false)}
         />
       )}
@@ -576,6 +580,7 @@ function App() {
       {showBestSelling && (
         <BestSellingProductsModal
           companyName={settings.companyName}
+          getBestSellingReport={reportsUseCases.getBestSellingReport}
           onClose={() => setShowBestSelling(false)}
         />
       )}
@@ -584,6 +589,7 @@ function App() {
         <DailyTicketsModal
           companyName={settings.companyName}
           tasa={tasa}
+          getDailyTicketsReport={reportsUseCases.getDailyTicketsReport}
           onClose={() => setShowDailyTickets(false)}
         />
       )}
@@ -603,6 +609,9 @@ function App() {
           companyName={settings.companyName}
           mostrarAlInicio={settings.mostrarDashboardAlInicio !== false}
           onToggleInicio={handleToggleDashboardInicio}
+          getCatalogProducts={getCatalogProducts}
+          getDashboardSalesReport={reportsUseCases.getDashboardSalesReport}
+          calculateStockAlerts={calculateStockAlerts}
           getInventoryValuation={inventoryUseCases.getInventoryValuation}
           onClose={() => setShowDashboard(false)}
         />

@@ -4,7 +4,7 @@ import {
   calculateDailyTickets,
   calculateDashboardSales,
   calculateSalesSummary,
-} from '../src/domain/sales/salesReports'
+} from '../src/features/reports/domain/salesReports'
 
 const sales = [
   {

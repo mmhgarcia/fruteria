@@ -6,7 +6,7 @@ import { calculateStockAlerts } from '../features/inventory'
 import {
   calculateDashboardSales,
   calculateTopProductsByRevenue,
-} from '../domain/sales/salesReports'
+} from '../features/reports/domain/salesReports'
 
 /**
  * Agrega las ventas por producto y devuelve los N mejores por monto USD.
